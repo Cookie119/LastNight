@@ -1,0 +1,249 @@
+{
+  "options": [
+    {
+      "option_id": 1,
+      "description": "Mock layout option 1",
+      "plot": {
+        "width": 40.0,
+        "depth": 40.0
+      },
+      "setbacks": {
+        "front": 3.0,
+        "rear": 2.0,
+        "left": 1.5,
+        "right": 1.5
+      },
+      "buildable_area": {
+        "width": 37.0,
+        "depth": 35.0,
+        "area": 1295.0
+      },
+      "far": 1.5,
+      "max_built_up": 2400.0,
+      "floors": [
+        {
+          "level": 0,
+          "rooms": [
+            {
+              "name": "Bedroom 2",
+              "width": 3.1,
+              "depth": 3.9,
+              "position": "private_zone",
+              "has_window": true,
+              "door_width": 0.9,
+              "door_wall": "bottom",
+              "window_wall": "left"
+            },
+            {
+              "name": "Corridor",
+              "width": 1.4,
+              "depth": 2.1,
+              "position": "middle",
+              "has_window": false,
+              "door_width": 0.9,
+              "door_wall": "left"
+            },
+            {
+              "name": "Bedroom 1",
+              "width": 4.2,
+              "depth": 4.5,
+              "position": "private_zone",
+              "has_window": true,
+              "door_width": 0.9,
+              "door_wall": "bottom",
+              "window_wall": "right"
+            },
+            {
+              "name": "Kitchen",
+              "width": 3.4,
+              "depth": 3.7,
+              "position": "middle_or_rear",
+              "has_window": false,
+              "door_width": 0.9,
+              "door_wall": "right",
+              "window_wall": null
+            },
+            {
+              "name": "Living Room",
+              "width": 4.5,
+              "depth": 6.9,
+              "position": "front",
+              "has_window": true,
+              "door_width": 0.9,
+              "door_wall": "top",
+              "window_wall": "top"
+            },
+            {
+              "name": "Bathroom",
+              "width": 2.0,
+              "depth": 2.6,
+              "position": "adjacent_to_bedroom",
+              "has_window": false,
+              "door_width": 0.9,
+              "door_wall": "left"
+            }
+          ]
+        }
+      ],
+      "violations": []
+    },
+    {
+      "option_id": 2,
+      "description": "Mock layout option 2",
+      "plot": {
+        "width": 40.0,
+        "depth": 40.0
+      },
+      "setbacks": {
+        "front": 3.0,
+        "rear": 2.0,
+        "left": 1.5,
+        "right": 1.5
+      },
+      "buildable_area": {
+        "width": 37.0,
+        "depth": 35.0,
+        "area": 1295.0
+      },
+      "far": 1.5,
+      "max_built_up": 2400.0,
+      "floors": [
+        {
+          "level": 0,
+          "rooms": [
+            {
+              "name": "Bedroom 1",
+              "width": 3.4,
+              "depth": 5.6,
+              "position": "private_zone",
+              "has_window": true,
+              "door_width": 0.9,
+              "door_wall": "bottom",
+              "window_wall": "top"
+            },
+            {
+              "name": "Bathroom",
+              "width": 2.0,
+              "depth": 2.4,
+              "position": "adjacent_to_bedroom",
+              "has_window": false,
+              "door_width": 0.9,
+              "door_wall": "top"
+            },
+            {
+              "name": "Living Room",
+              "width": 6.0,
+              "depth": 6.6,
+              "position": "front",
+              "has_window": true,
+              "door_width": 0.9,
+              "door_wall": "top",
+              "window_wall": "top"
+            },
+            {
+              "name": "Kitchen",
+              "width": 3.2,
+              "depth": 4.0,
+              "position": "middle_or_rear",
+              "has_window": false,
+              "door_width": 0.9,
+              "door_wall": "left",
+              "window_wall": null
+            },
+            {
+              "name": "Bedroom 2",
+              "width": 4.2,
+              "depth": 5.6,
+              "position": "private_zone",
+              "has_window": true,
+              "door_width": 0.9,
+              "door_wall": "left",
+              "window_wall": "right"
+            }
+          ]
+        }
+      ],
+      "violations": []
+    },
+    {
+      "option_id": 3,
+      "description": "Mock layout option 3",
+      "plot": {
+        "width": 40.0,
+        "depth": 40.0
+      },
+      "setbacks": {
+        "front": 3.0,
+        "rear": 2.0,
+        "left": 1.5,
+        "right": 1.5
+      },
+      "buildable_area": {
+        "width": 37.0,
+        "depth": 35.0,
+        "area": 1295.0
+      },
+      "far": 1.5,
+      "max_built_up": 2400.0,
+      "floors": [
+        {
+          "level": 0,
+          "rooms": [
+            {
+              "name": "Kitchen",
+              "width": 3.1,
+              "depth": 3.0,
+              "position": "middle_or_rear",
+              "has_window": false,
+              "door_width": 0.8,
+              "door_wall": "left",
+              "window_wall": null
+            },
+            {
+              "name": "Bedroom 1",
+              "width": 4.4,
+              "depth": 5.6,
+              "position": "private_zone",
+              "has_window": true,
+              "door_width": 0.8,
+              "door_wall": "right",
+              "window_wall": "top"
+            },
+            {
+              "name": "Living Room",
+              "width": 4.9,
+              "depth": 6.7,
+              "position": "front",
+              "has_window": true,
+              "door_width": 1.1,
+              "door_wall": "top",
+              "window_wall": "top"
+            },
+            {
+              "name": "Bathroom",
+              "width": 1.9,
+              "depth": 2.4,
+              "position": "adjacent_to_bedroom",
+              "has_window": false,
+              "door_width": 0.8,
+              "door_wall": "right"
+            },
+            {
+              "name": "Bedroom 2",
+              "width": 3.8,
+              "depth": 5.2,
+              "position": "private_zone",
+              "has_window": true,
+              "door_width": 0.9,
+              "door_wall": "right",
+              "window_wall": "right"
+            }
+          ]
+        }
+      ],
+      "violations": []
+    }
+  ],
+  "plot_width": 40.0,
+  "plot_depth": 40.0
+}

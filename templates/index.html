@@ -1,0 +1,1645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nirmaan AI - House Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #08090c;
+            --surface: #12141a;
+            --surface2: #1a1d26;
+            --surface3: #22262f;
+            --border: #2a2f3a;
+            --border2: #3a4150;
+            --accent: #e85d24;
+            --accent-hover: #ff7a40;
+            --accent2: #3d8bfd;
+            --text: #e8ecf2;
+            --muted: #7a8599;
+            --success: #2dd4a0;
+            --warning: #f5c542;
+            --error: #f25c5c;
+        }
+        
+        * { box-sizing: border-box; }
+        
+        body { 
+            background: var(--bg); 
+            color: var(--text);
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+        }
+        
+        .font-display { font-family: 'Space Grotesk', sans-serif; }
+        
+        .bg-pattern {
+            background-image: 
+                radial-gradient(circle at 20% 20%, rgba(232, 93, 36, 0.03) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(61, 139, 253, 0.03) 0%, transparent 50%),
+                linear-gradient(rgba(255,255,255,0.01) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.01) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+        }
+        
+        .preview-wrap { cursor: grab; }
+        .preview-wrap.dragging { cursor: grabbing; }
+        
+        #tooltip {
+            position: absolute; pointer-events: none; z-index: 100;
+            background: var(--surface2); border: 1px solid var(--border);
+            border-radius: 10px; padding: 12px 16px; font-size: 0.85rem;
+            box-shadow: 0 8px 32px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,0.03);
+            opacity: 0; transition: opacity 0.12s; min-width: 180px;
+        }
+        #tooltip.show { opacity: 1; }
+        .tt-name { font-weight: 600; margin-bottom: 6px; font-size: 0.95rem; }
+        .tt-row { display: flex; justify-content: space-between; color: var(--muted); padding: 2px 0; }
+        .no-coords { color: var(--warning); font-size: 0.75rem; font-style: italic; }
+        
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: var(--surface); }
+        ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+        
+        input:focus, textarea:focus {
+            box-shadow: 0 0 0 3px rgba(232, 93, 36, 0.15);
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent) 0%, #c44a1a 100%);
+            box-shadow: 0 4px 16px rgba(232, 93, 36, 0.25), inset 0 1px 0 rgba(255,255,255,0.1);
+        }
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(232, 93, 36, 0.35), inset 0 1px 0 rgba(255,255,255,0.1);
+        }
+        .btn-primary:active { transform: translateY(0); }
+        
+        .card-hover { transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s; }
+        .card-hover:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+        
+        .stat-card { position: relative; overflow: hidden; }
+        .stat-card::before {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+            background: var(--accent); opacity: 0; transition: opacity 0.2s;
+        }
+        .stat-card:hover::before { opacity: 1; }
+        
+        .tab-btn { transition: all 0.15s; }
+        .tab-btn.active {
+            background: rgba(232, 93, 36, 0.1); border-color: var(--accent); color: var(--accent);
+        }
+        
+        .floor-tab.active {
+            background: rgba(61, 139, 253, 0.1); border-color: var(--accent2); color: var(--accent2);
+        }
+
+        /* View Mode Toggle Styles */
+        .view-toggle-group {
+            display: flex;
+            background: var(--surface);
+            border-radius: 8px;
+            padding: 3px;
+            border: 1px solid var(--border);
+        }
+        .view-toggle-btn {
+            padding: 5px 14px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--muted);
+            transition: all 0.2s;
+            cursor: pointer;
+            background: transparent;
+            border: none;
+        }
+        .view-toggle-btn.active {
+            background: var(--accent);
+            color: white;
+            box-shadow: 0 2px 6px rgba(232, 93, 36, 0.3);
+        }
+        .view-toggle-btn:not(.active):hover {
+            color: var(--text);
+            background: rgba(255,255,255,0.05);
+        }
+        
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .spinner { animation: spin 1s linear infinite; }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-in { animation: fadeIn 0.3s ease-out forwards; }
+        
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        .pulse { animation: pulse 2s infinite; }
+    </style>
+</head>
+<body class="bg-pattern">
+<div class="max-w-[1680px] mx-auto p-4 md:p-6">
+
+    <!-- Session Status Banner — shown when a session already exists on load -->
+    <div id="sessionBanner" class="hidden mb-4 bg-[var(--surface)] border border-[var(--accent2)] rounded-xl px-4 py-3 flex items-center gap-3 text-sm"></div>
+
+    <!-- Header -->
+    <header class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+        <div class="flex items-center gap-4">
+            <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-[#e85d24] to-[#c44a1a] flex items-center justify-center shadow-lg shadow-[rgba(232,93,36,0.2)]">
+                <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="font-display text-3xl md:text-4xl font-bold tracking-tight">Nirmaan AI</h1>
+                <p class="text-[var(--muted)] text-sm">Intelligent Floor Plan Generation</p>
+            </div>
+        </div>
+        
+        <div class="flex items-center gap-3">
+            <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[var(--surface)] border border-[var(--border)] text-sm">
+                <span class="w-2 h-2 rounded-full bg-[var(--success)] pulse"></span>
+                <span class="text-[var(--muted)]">Ready</span>
+            </div>
+            <button onclick="startNewSession()" id="newBtn" class="flex items-center gap-2 px-4 py-2 bg-[var(--surface2)] border border-[var(--border)] rounded-lg text-sm font-medium hover:border-[var(--accent)] hover:text-[var(--accent)] transition-all">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+                New Project
+            </button>
+        </div>
+    </header>
+
+    <!-- Main grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-5">
+
+        <!-- Left Panel -->
+        <div class="space-y-4">
+            
+            <!-- Plot Configuration Card -->
+            <div class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl overflow-hidden">
+                <div class="px-5 py-4 border-b border-[var(--border)] flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-[var(--surface3)] flex items-center justify-center">
+                        <svg class="w-4 h-4 text-[var(--accent2)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h2 class="font-display font-semibold">Plot Configuration</h2>
+                        <p class="text-xs text-[var(--muted)]">Define your plot dimensions</p>
+                    </div>
+                </div>
+                <div class="p-5">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="flex items-center gap-2 mb-2 text-sm text-[var(--muted)]">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4"/>
+                                </svg>
+                                Width
+                            </label>
+                            <div class="relative">
+                                <input type="number" id="width" value="40" step="0.5" min="10" max="200" 
+                                    class="w-full px-4 py-3 bg-[var(--surface2)] border border-[var(--border)] rounded-xl text-[var(--text)] font-display font-medium focus:outline-none focus:border-[var(--accent)] transition-all">
+                                <span class="absolute right-4 top-1/2 -translate-y-1/2 text-[var(--muted)] text-sm">m</span>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="flex items-center gap-2 mb-2 text-sm text-[var(--muted)]">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4"/>
+                                </svg>
+                                Depth
+                            </label>
+                            <div class="relative">
+                                <input type="number" id="depth" value="40" step="0.5" min="10" max="200" 
+                                    class="w-full px-4 py-3 bg-[var(--surface2)] border border-[var(--border)] rounded-xl text-[var(--text)] font-display font-medium focus:outline-none focus:border-[var(--accent)] transition-all">
+                                <span class="absolute right-4 top-1/2 -translate-y-1/2 text-[var(--muted)] text-sm">m</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-4 px-4 py-3 bg-[var(--surface2)] rounded-xl flex items-center justify-between">
+                        <span class="text-sm text-[var(--muted)]">Total Plot Area</span>
+                        <span class="font-display font-semibold text-[var(--accent2)]" id="plotAreaPreview">1,600 m²</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Description Card -->
+            <div class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl overflow-hidden">
+                <div class="px-5 py-4 border-b border-[var(--border)] flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-[var(--surface3)] flex items-center justify-center">
+                        <svg class="w-4 h-4 text-[var(--accent)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h2 class="font-display font-semibold">Requirements</h2>
+                        <p class="text-xs text-[var(--muted)]">Describe your ideal layout</p>
+                    </div>
+                </div>
+                <div class="p-5">
+                    <textarea id="prompt" rows="4" 
+                        class="w-full px-4 py-3 bg-[var(--surface2)] border border-[var(--border)] rounded-xl text-[var(--text)] resize-none focus:outline-none focus:border-[var(--accent)] transition-all text-sm leading-relaxed"
+                        placeholder="e.g., 2 bedroom house with kitchen, living room, and 2 bathrooms...">Build me a 2 bedroom house with kitchen, living room, and bathroom</textarea>
+                    
+                    <button onclick="generateLayouts()" id="generateBtn" 
+                        class="btn-primary w-full mt-4 py-3.5 px-6 text-white rounded-xl font-display font-semibold text-base transition-all flex items-center justify-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                        </svg>
+                        Generate Layouts
+                    </button>
+                </div>
+            </div>
+
+            <!-- Stats Card -->
+            <div class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-5">
+                <h3 class="font-display font-semibold text-sm mb-4 flex items-center gap-2">
+                    <svg class="w-4 h-4 text-[var(--muted)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                    </svg>
+                    Statistics
+                </h3>
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="stat-card bg-[var(--surface2)] rounded-xl p-3 border border-[var(--border)]">
+                        <div class="text-xs text-[var(--muted)] mb-1">Options</div>
+                        <div class="font-display text-2xl font-bold text-[var(--accent)]" id="statOptions">0</div>
+                    </div>
+                    <div class="stat-card bg-[var(--surface2)] rounded-xl p-3 border border-[var(--border)]">
+                        <div class="text-xs text-[var(--muted)] mb-1">Area</div>
+                        <div class="font-display text-2xl font-bold text-[var(--accent2)]" id="statArea">—</div>
+                    </div>
+                    <div class="stat-card bg-[var(--surface2)] rounded-xl p-3 border border-[var(--border)]">
+                        <div class="text-xs text-[var(--muted)] mb-1">Rooms</div>
+                        <div class="font-display text-2xl font-bold text-[var(--success)]" id="statRooms">0</div>
+                    </div>
+                    <div class="stat-card bg-[var(--surface2)] rounded-xl p-3 border border-[var(--border)]">
+                        <div class="text-xs text-[var(--muted)] mb-1">DXF Files</div>
+                        <div class="font-display text-2xl font-bold text-[var(--error)]" id="statDxf">0</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Test Data Button -->
+            <button onclick="loadTestData()" class="w-full py-3 px-4 bg-[var(--surface2)] border border-[var(--border)] rounded-xl text-sm text-[var(--muted)] hover:text-[var(--text)] hover:border-[var(--accent2)] transition-all flex items-center justify-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/>
+                </svg>
+                Load Test Data
+            </button>
+        </div>
+
+        <!-- Right Panel: Preview -->
+        <div class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl overflow-hidden flex flex-col">
+            
+            <!-- Preview Header -->
+            <div class="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between bg-[var(--surface2)]">
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-[var(--surface)] flex items-center justify-center">
+                        <svg class="w-4 h-4 text-[var(--success)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                        </svg>
+                    </div>
+                    <h2 class="font-display font-semibold text-base">Live Preview</h2>
+                    
+                    <!-- View Mode Toggle (2D/3D) -->
+                    <div class="view-toggle-group ml-2">
+                        <button id="btn2D" onclick="setViewMode('2D')" class="view-toggle-btn active">2D</button>
+                        <button id="btn3D" onclick="setViewMode('3D')" class="view-toggle-btn">3D</button>
+                    </div>
+                </div>
+                
+                <div class="flex items-center gap-2">
+                    <button onclick="doZoom(1.3)" class="w-9 h-9 bg-[var(--surface)] border border-[var(--border)] rounded-lg text-[var(--muted)] hover:text-[var(--accent)] hover:border-[var(--accent)] flex items-center justify-center transition-all">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"/>
+                        </svg>
+                    </button>
+                    <button onclick="doZoom(0.7)" class="w-9 h-9 bg-[var(--surface)] border border-[var(--border)] rounded-lg text-[var(--muted)] hover:text-[var(--accent)] hover:border-[var(--accent)] flex items-center justify-center transition-all">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM13 10H7"/>
+                        </svg>
+                    </button>
+                    <button onclick="resetView();renderFloorPlan()" class="w-9 h-9 bg-[var(--surface)] border border-[var(--border)] rounded-lg text-[var(--muted)] hover:text-[var(--accent)] hover:border-[var(--accent)] flex items-center justify-center transition-all">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Option Tabs -->
+            <div id="optionTabs" class="flex gap-2 px-5 py-3 bg-[var(--surface2)] border-b border-[var(--border)] overflow-x-auto"></div>
+
+            <!-- Floor Tabs -->
+            <div id="floorTabs" class="flex gap-2 px-5 py-3 bg-[var(--surface2)] border-b border-[var(--border)] hidden overflow-x-auto"></div>
+
+            <!-- Warning Bar -->
+            <div id="warningBar" class="hidden bg-[rgba(245,197,66,0.1)] border-b border-[rgba(245,197,66,0.3)] text-[var(--warning)] px-5 py-2 text-xs flex items-center gap-2"></div>
+
+            <!-- Canvas Container -->
+            <div class="preview-wrap relative flex-1 min-h-[500px] bg-[var(--bg)]" id="canvasWrap">
+                <canvas id="floorCanvas" class="absolute top-0 left-0 w-full h-full"></canvas>
+                <div id="tooltip"></div>
+                
+                <!-- Empty State -->
+                <div id="emptyState" class="absolute inset-0 flex flex-col items-center justify-center text-[var(--muted)] text-center px-8">
+                    <div class="w-24 h-24 rounded-2xl bg-[var(--surface)] flex items-center justify-center mb-6">
+                        <svg class="w-12 h-12 opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                        </svg>
+                    </div>
+                    <h3 class="font-display font-semibold text-lg text-[var(--text)] mb-2">No Layout Generated</h3>
+                    <p class="text-sm max-w-sm">Configure your plot dimensions and requirements, then click Generate to create floor plan options.</p>
+                </div>
+            </div>
+
+            <!-- Info Bar -->
+            <div id="infoBar" class="flex gap-4 px-5 py-3 bg-[var(--surface2)] border-t border-[var(--border)] text-xs text-[var(--muted)] flex-wrap"></div>
+            
+            <!-- Legend -->
+            <div id="legendBar" class="flex flex-wrap gap-3 px-5 py-3 bg-[var(--surface)] border-t border-[var(--border)] text-xs"></div>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="loading" class="hidden fixed inset-0 bg-[rgba(8,9,12,0.9)] flex flex-col items-center justify-center z-50">
+        <div class="w-14 h-14 border-3 border-[var(--border)] border-t-[var(--accent)] rounded-full spinner mb-6"></div>
+        <h3 class="font-display font-semibold text-lg mb-2">Generating Layouts</h3>
+        <p class="text-[var(--muted)] text-sm">This may take 30-60 seconds...</p>
+    </div>
+
+    <!-- Results Section -->
+    <div id="results" class="hidden mt-6 fade-in">
+        <div class="bg-[var(--surface)] border border-[var(--border)] rounded-2xl overflow-hidden">
+            <div class="px-5 py-4 bg-[var(--surface2)] border-b border-[var(--border)] flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-[var(--surface)] flex items-center justify-center">
+                        <svg class="w-4 h-4 text-[var(--accent)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h2 class="font-display font-semibold">Generated Options</h2>
+                        <p class="text-xs text-[var(--muted)]">Click an option to preview</p>
+                    </div>
+                </div>
+            </div>
+            <div class="p-5">
+                <div id="optionsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+                
+                <!-- DXF Downloads -->
+                <div id="dxfContainer" class="hidden mt-6 pt-6 border-t border-[var(--border)]">
+                    <h3 class="font-display font-semibold text-sm mb-4 flex items-center gap-2">
+                        <svg class="w-4 h-4 text-[var(--muted)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                        </svg>
+                        Download CAD Files
+                    </h3>
+                    <div id="dxfButtons" class="flex gap-3 flex-wrap"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ── Modify / Reprompt Panel ── -->
+        <div class="mt-4 bg-[var(--surface)] border border-[var(--accent2)] rounded-2xl overflow-hidden">
+            <div class="px-5 py-3 bg-[var(--surface2)] border-b border-[var(--border)] flex items-center gap-3">
+                <svg class="w-4 h-4 text-[var(--accent2)] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                </svg>
+                <div>
+                    <h2 class="font-display font-semibold text-sm">Modify Layout</h2>
+                    <p class="text-xs text-[var(--muted)]">Describe changes — AI updates the existing plan, keeping everything else</p>
+                </div>
+            </div>
+            <div class="p-4 flex gap-3 items-end">
+                <textarea id="modifyPrompt" rows="2"
+                    class="flex-1 px-4 py-3 bg-[var(--surface2)] border border-[var(--border)] rounded-xl text-[var(--text)] resize-none focus:outline-none focus:border-[var(--accent2)] transition-all text-sm leading-relaxed"
+                    placeholder="e.g. Make master bedroom larger · Add a study room · Add second bathroom · Remove dining room"></textarea>
+                <button onclick="modifyLayout()" id="modifyBtn"
+                    class="px-5 py-3 bg-[var(--accent2)] hover:opacity-90 active:scale-95 text-white rounded-xl font-display font-semibold text-sm transition-all flex items-center gap-2 whitespace-nowrap self-stretch">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                    </svg>
+                    Update
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Error Box -->
+    <div id="errorBox" class="hidden mt-5 bg-[var(--surface)] border border-[var(--error)] rounded-2xl overflow-hidden">
+        <div class="px-5 py-4 bg-[rgba(242,92,92,0.1)] border-b border-[var(--error)] text-[var(--error)] font-display font-semibold flex items-center gap-2">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+            </svg>
+            Error
+        </div>
+        <div class="p-5 text-sm" id="errorMsg"></div>
+    </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// ROOM COLORS
+// ═══════════════════════════════════════════════════════════════
+const COLORS = {
+    living:    { fill: '#1a2a4d', stroke: '#4a8ef5', label: '#6aacff' },
+    dining:    { fill: '#3d2410', stroke: '#e08030', label: '#f0a050' },
+    kitchen:   { fill: '#0f2e20', stroke: '#30b070', label: '#50d890' },
+    master:    { fill: '#3a1520', stroke: '#e05060', label: '#f07080' },
+    bedroom:   { fill: '#301020', stroke: '#c04868', label: '#e06888' },
+    attach:    { fill: '#251530', stroke: '#9060d0', label: '#b080f0' },
+    bathroom:  { fill: '#251530', stroke: '#9060d0', label: '#b080f0' },
+    toilet:    { fill: '#201028', stroke: '#7850b0', label: '#9870d0' },
+    corridor:  { fill: '#151820', stroke: '#506080', label: '#708aaa' },
+    entrance:  { fill: '#2a2810', stroke: '#c0a030', label: '#e0c050' },
+    study:     { fill: '#0e2830', stroke: '#3098b8', label: '#50b8d8' },
+    store:     { fill: '#1a1c20', stroke: '#707880', label: '#909aa0' },
+    garage:    { fill: '#181a1e', stroke: '#606870', label: '#808890' },
+    balcony:   { fill: '#2a2610', stroke: '#b8a030', label: '#d8c050' },
+    common:    { fill: '#201530', stroke: '#8060c0', label: '#a080e0' },
+    pooja:     { fill: '#301810', stroke: '#c07030', label: '#e09050' },
+    wash:      { fill: '#1a2028', stroke: '#5878a0', label: '#7898c0' },
+    utility:   { fill: '#1c2018', stroke: '#608050', label: '#80a070' },
+    stair:     { fill: '#1e1c22', stroke: '#706880', label: '#908aa0' },
+};
+const DEFAULT_COL = { fill: '#161820', stroke: '#505868', label: '#708090' };
+
+function getColor(name) {
+    const n = (name || '').toLowerCase();
+    for (const [k, v] of Object.entries(COLORS)) {
+        if (n.includes(k)) return v;
+    }
+    return DEFAULT_COL;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════
+let DATA     = null;
+let SELECTED = 1;
+let SELECTED_FLOOR = 0;
+let SESSION  = null;   // server-side session summary
+let VIEW_MODE = '2D';
+
+let zoom = 1;
+let panX = 0, panY = 0;
+let dragging = false;
+let dragLastX = 0, dragLastY = 0;
+
+// ═══════════════════════════════════════════════════════════════
+// SESSION BANNER
+// ═══════════════════════════════════════════════════════════════
+function updateSessionBanner(sess) {
+    SESSION = sess;
+    const el = document.getElementById('sessionBanner');
+    if (!el) return;
+    if (!sess) { el.classList.add('hidden'); return; }
+
+    const roomList = sess.options.map(o =>
+        `<span class="font-medium">Opt ${o.id}</span>: ${o.room_count}r`
+    ).join(' &nbsp;·&nbsp; ');
+
+    el.innerHTML = `
+        <svg class="w-4 h-4 text-[var(--accent2)] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        <span class="flex-1">
+            <strong>Active session:</strong> ${sess.plot_width}m × ${sess.plot_depth}m &nbsp;·&nbsp; ${roomList}
+        </span>
+        <button onclick="resumeSession()"
+            class="px-3 py-1 bg-[var(--accent2)] text-white rounded-lg text-xs font-semibold hover:opacity-80 transition-all">
+            Resume
+        </button>
+        <button onclick="clearAndReset()"
+            class="px-3 py-1 border border-[var(--error)] text-[var(--error)] rounded-lg text-xs font-semibold hover:bg-[rgba(242,92,92,0.1)] transition-all ml-1">
+            Discard
+        </button>
+    `;
+    el.classList.remove('hidden');
+}
+
+async function loadSessionInfo() {
+    try {
+        const r = await fetch('/session-info');
+        const d = await r.json();
+        updateSessionBanner(d.session || null);
+    } catch(e) {}
+}
+
+async function resumeSession() {
+    if (!SESSION) return;
+    // Pre-fill form with session plot size, then trigger generation with session context
+    document.getElementById('width').value = SESSION.plot_width;
+    document.getElementById('depth').value = SESSION.plot_depth;
+    updatePlotAreaPreview();
+
+    const btn = document.getElementById('generateBtn');
+    btn.disabled = true;
+    hide('errorBox'); show('loading'); hide('results');
+    try {
+        const fd = new FormData();
+        fd.append('prompt', 'Regenerate the existing layout — keep all rooms exactly as they are');
+        fd.append('width',  SESSION.plot_width);
+        fd.append('depth',  SESSION.plot_depth);
+        const resp = await fetch('/generate', { method:'POST', body:fd });
+        if (!resp.ok) throw new Error(`Server ${resp.status}`);
+        const raw = await resp.json();
+        if (!raw.success && raw.error) throw new Error(raw.error);
+        if (!raw.options?.length) throw new Error('No options returned');
+        updateSessionBanner(raw.session || null);
+        processAndDisplay(raw);
+    } catch(e) {
+        showError(e.message);
+    } finally {
+        hide('loading');
+        btn.disabled = false;
+    }
+}
+
+async function clearAndReset() {
+    try { await fetch('/clear-session', { method:'POST' }); } catch(e) {}
+    DATA = null; SESSION = null; SELECTED = 1; SELECTED_FLOOR = 0; hitBoxes = [];
+    updateSessionBanner(null);
+    hide('results'); hide('errorBox');
+    document.getElementById('prompt').value = 'Build me a 2 bedroom house with kitchen, living room, and bathroom';
+    document.getElementById('width').value  = '40';
+    document.getElementById('depth').value  = '40';
+    updatePlotAreaPreview();
+    setText('statOptions','0'); setText('statArea','—');
+    setText('statRooms','0');   setText('statDxf','0');
+    document.getElementById('optionTabs').innerHTML  = '';
+    document.getElementById('floorTabs').innerHTML   = '';
+    document.getElementById('floorTabs').classList.add('hidden');
+    document.getElementById('infoBar').innerHTML     = '';
+    document.getElementById('legendBar').innerHTML   = '';
+}
+
+window.addEventListener('DOMContentLoaded', loadSessionInfo);
+
+let hitBoxes = [];
+
+// ═══════════════════════════════════════════════════════════════
+// VIEW MODE SWITCHER
+// ═══════════════════════════════════════════════════════════════
+function setViewMode(mode) {
+    VIEW_MODE = mode;
+    document.getElementById('btn2D').classList.toggle('active', mode === '2D');
+    document.getElementById('btn3D').classList.toggle('active', mode === '3D');
+    resetView();
+    renderFloorPlan();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// DATA NORMALIZATION
+// ═══════════════════════════════════════════════════════════════
+function normalizeData(raw) {
+    const plot = raw.plot || { width: raw.plot_width || 40, depth: raw.plot_depth || 40 };
+
+    const options = (raw.options || []).map(opt => {
+        const id = opt.option_id ?? opt.id ?? 1;
+
+        let floors = [];
+        if (Array.isArray(opt.floors)) {
+            floors = opt.floors.map(f => ({
+                level: f.level ?? 0,
+                rooms: (f.rooms || []).map(r => normalizeRoom(r, f.level ?? 0))
+            }));
+        } else if (opt.rooms && Array.isArray(opt.rooms)) {
+            floors = [{ level: 0, rooms: opt.rooms.map(r => normalizeRoom(r, 0)) }];
+        } else {
+            floors = [{ level: 0, rooms: [] }];
+        }
+
+        const allRooms  = floors.flatMap(f => f.rooms);
+        // Prefer server-computed total_area; fall back to sum of room areas
+        const totalArea = opt.total_area ?? allRooms.reduce((s, r) => s + (r.width||0)*(r.depth||0), 0);
+
+        return {
+            id,
+            description: opt.description || `Option ${id}`,
+            floors,
+            allRooms,
+            totalArea,
+            house_rect:  opt.house_rect  || null,
+            plot:        opt.plot        || plot,
+            setbacks:    opt.setbacks    || { front:3, rear:2, left:1.5, right:1.5 },
+            buildable:   opt.buildable_area || { width: plot.width-3, depth: plot.depth-5 },
+            violations:  opt.violations  || [],
+        };
+    });
+
+    return {
+        options,
+        dxfFiles:  raw.dxf_files || [],
+        plotWidth: plot.width,
+        plotDepth: plot.depth,
+    };
+}
+
+function normalizeRoom(r, floorLevel) {
+    const hasCoords = (r.x !== null && r.x !== undefined && r.y !== null && r.y !== undefined);
+    return {
+        name:        r.name || 'Room',
+        width:       r.width  ?? 3,
+        depth:       r.depth  ?? 3,
+        area:        r.area   ?? (r.width ?? 3) * (r.depth ?? 3),
+        x:           r.x,
+        y:           r.y,
+        zone:        r.zone   || '',
+        has_window:  r.has_window ?? false,
+        door_width:  r.door_width ?? 0.9,
+        plumbing:    r.plumbing   ?? false,
+        door:        r.door       || null,
+        window:      r.window     || null,
+        is_corridor: r.is_corridor || (r.name||'').toLowerCase().includes('corridor'),
+        _has_coords: hasCoords,
+        _floor:      floorLevel,
+    };
+}
+
+
+function getRoomsForFloor(option, floorLevel) {
+    const floor = option.floors.find(f => f.level === floorLevel);
+    if (!floor) return [];
+
+    const rooms = floor.rooms;
+    const noCoords  = rooms.filter(r => !r._has_coords);
+
+    if (noCoords.length === 0) return rooms;
+
+    const buildable = option.buildable || { width: 37, depth: 35 };
+    const ox = (option.setbacks?.left) || 1.5;
+    const oy = (option.setbacks?.rear) || 2.0;
+
+    let cursorX = ox;
+    let cursorY = oy;
+    let rowMaxDepth = 0;
+    const maxWidth = buildable.width || 30;
+
+    noCoords.forEach(room => {
+        if (cursorX + room.width > ox + maxWidth) {
+            cursorX = ox;
+            cursorY += rowMaxDepth + 0.15;
+            rowMaxDepth = 0;
+        }
+        room.x = cursorX;
+        room.y = cursorY;
+        room._has_coords = true;
+        room._auto_placed = true;
+        cursorX += room.width + 0.15;
+        rowMaxDepth = Math.max(rowMaxDepth, room.depth);
+    });
+
+    return rooms;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PLOT AREA PREVIEW UPDATE
+// ═══════════════════════════════════════════════════════════════
+function updatePlotAreaPreview() {
+    const w = parseFloat(document.getElementById('width').value) || 0;
+    const d = parseFloat(document.getElementById('depth').value) || 0;
+    const area = w * d;
+    document.getElementById('plotAreaPreview').textContent = area > 0 ? area.toLocaleString() + ' m²' : '—';
+}
+
+document.getElementById('width').addEventListener('input', updatePlotAreaPreview);
+document.getElementById('depth').addEventListener('input', updatePlotAreaPreview);
+
+// ═══════════════════════════════════════════════════════════════
+// GENERATE
+// ═══════════════════════════════════════════════════════════════
+async function generateLayouts() {
+    const prompt = document.getElementById('prompt').value.trim();
+    const w = parseFloat(document.getElementById('width').value);
+    const d = parseFloat(document.getElementById('depth').value);
+
+    if (!prompt) return showError('Enter a description');
+    if (!w || w < 10) return showError('Width must be >= 10m');
+    if (!d || d < 10) return showError('Depth must be >= 10m');
+
+    const btn = document.getElementById('generateBtn');
+    btn.disabled = true;
+    hide('errorBox');
+    show('loading');
+    hide('results');
+
+    try {
+        const fd = new FormData();
+        fd.append('prompt', prompt);
+        fd.append('width', w);
+        fd.append('depth', d);
+
+        const resp = await fetch('/generate', { method: 'POST', body: fd });
+        if (!resp.ok) throw new Error(`Server ${resp.status}`);
+
+        const raw = await resp.json();
+        if (!raw.success && raw.error) throw new Error(raw.error);
+        if (!raw.options?.length) throw new Error('No options generated');
+
+        updateSessionBanner(raw.session || null);
+        processAndDisplay(raw);
+    } catch (e) {
+        showError(e.message);
+    } finally {
+        hide('loading');
+        btn.disabled = false;
+    }
+}
+
+function processAndDisplay(raw) {
+    DATA = normalizeData(raw);
+    SELECTED = DATA.options[0]?.id || 1;
+    SELECTED_FLOOR = 0;
+    displayAll();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MODIFY — reprompt keeping server session
+// ═══════════════════════════════════════════════════════════════
+async function modifyLayout() {
+    const modPrompt = document.getElementById('modifyPrompt')?.value.trim();
+    if (!modPrompt) { showError('Describe what to change'); return; }
+    const w = parseFloat(document.getElementById('width').value)  || 40;
+    const d = parseFloat(document.getElementById('depth').value)  || 40;
+    const btn = document.getElementById('modifyBtn');
+    if (btn) btn.disabled = true;
+    hide('errorBox'); show('loading');
+    try {
+        const fd = new FormData();
+        fd.append('prompt', modPrompt);
+        fd.append('width',  w);
+        fd.append('depth',  d);
+        const resp = await fetch('/generate', { method:'POST', body:fd });
+        if (!resp.ok) throw new Error(`Server ${resp.status}`);
+        const raw = await resp.json();
+        if (!raw.success && raw.error) throw new Error(raw.error);
+        if (!raw.options?.length) throw new Error('No options returned');
+        if (document.getElementById('modifyPrompt'))
+            document.getElementById('modifyPrompt').value = '';
+        updateSessionBanner(raw.session || null);
+        processAndDisplay(raw);
+    } catch(e) {
+        showError(e.message);
+    } finally {
+        hide('loading');
+        if (btn) btn.disabled = false;
+    }
+}
+
+function displayAll() {
+    if (!DATA) return;
+
+    const opts = DATA.options;
+    const totalRooms = opts.reduce((s, o) => s + o.allRooms.length, 0);
+    const first = opts[0];
+
+    setText('statOptions', opts.length);
+    setText('statArea', first ? first.totalArea.toFixed(0) + ' m²' : '—');
+    setText('statRooms', totalRooms);
+    setText('statDxf', DATA.dxfFiles.length);
+
+    buildOptionTabs();
+    buildFloorTabs();
+    resetView();
+    renderFloorPlan();
+    buildCards();
+
+    show('results');
+    hide('emptyState');
+    document.getElementById('results').scrollIntoView({ behavior: 'smooth' });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// OPTION TABS
+// ═══════════════════════════════════════════════════════════════
+function buildOptionTabs() {
+    const el = document.getElementById('optionTabs');
+    el.innerHTML = '';
+    DATA.options.forEach(opt => {
+        const tab = document.createElement('button');
+        tab.className = `tab-btn px-4 py-2 rounded-xl border text-sm whitespace-nowrap flex items-center gap-2 transition-all ${opt.id === SELECTED ? 'active' : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--accent)]'}`;
+        tab.dataset.id = opt.id;
+        tab.innerHTML = `
+            <span class="w-6 h-6 rounded-lg bg-[var(--accent2)] text-white flex items-center justify-center text-xs font-bold">${opt.id}</span>
+            <span>Option ${opt.id}</span>
+            <span class="text-xs opacity-60">${opt.allRooms.length}r · ${opt.floors.length}F</span>
+        `;
+        tab.onclick = () => pickOption(opt.id);
+        el.appendChild(tab);
+    });
+}
+
+function pickOption(id) {
+    SELECTED = id;
+    SELECTED_FLOOR = 0;
+
+    document.querySelectorAll('#optionTabs .tab-btn').forEach(t => {
+        t.classList.toggle('active', +t.dataset.id === id);
+    });
+    document.querySelectorAll('.option-card').forEach(c => {
+        c.classList.toggle('selected', +c.dataset.id === id);
+    });
+
+    setText('selectedLabel', 'Option ' + id);
+    hide('emptyState');
+
+    buildFloorTabs();
+    resetView();
+    renderFloorPlan();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// FLOOR TABS
+// ═══════════════════════════════════════════════════════════════
+function buildFloorTabs() {
+    const option = DATA.options.find(o => o.id === SELECTED);
+    if (!option) return;
+
+    const el = document.getElementById('floorTabs');
+
+    if (option.floors.length <= 1) {
+        el.classList.add('hidden');
+        return;
+    }
+
+    el.classList.remove('hidden');
+    el.innerHTML = '';
+
+    option.floors.forEach(f => {
+        const tab = document.createElement('button');
+        tab.className = `floor-tab px-3 py-1.5 rounded-lg border text-xs transition-all ${f.level === SELECTED_FLOOR ? 'active' : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--accent2)] hover:text-[var(--accent2)]'}`;
+        tab.dataset.level = f.level;
+        const label = f.level === 0 ? 'Ground' : `Floor ${f.level}`;
+        tab.textContent = `${label} (${f.rooms.length})`;
+        tab.onclick = () => {
+            SELECTED_FLOOR = f.level;
+            el.querySelectorAll('button').forEach(t => {
+                t.classList.toggle('active', +t.dataset.level === f.level);
+            });
+            resetView();
+            renderFloorPlan();
+        };
+        el.appendChild(tab);
+    });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// RENDER FLOOR PLAN (MAIN DISPATCHER)
+// ═══════════════════════════════════════════════════════════════
+function renderFloorPlan() {
+    if (!DATA) return;
+    
+    if (VIEW_MODE === '3D') {
+        render3DView();
+    } else {
+        render2DView();
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// 2D RENDERER (Original Logic Restored)
+// ═══════════════════════════════════════════════════════════════
+function render2DView() {
+    const option = DATA.options.find(o => o.id === SELECTED);
+    if (!option) return;
+
+    const rooms = getRoomsForFloor(option, SELECTED_FLOOR);
+
+    const canvas = document.getElementById('floorCanvas');
+    const wrap = document.getElementById('canvasWrap');
+    const ctx = canvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+
+    const W = wrap.clientWidth;
+    const H = Math.max(wrap.clientHeight, 500);
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    ctx.fillStyle = '#08090c';
+    ctx.fillRect(0, 0, W, H);
+
+    const autoPlaced = rooms.filter(r => r._auto_placed);
+    const warnBar = document.getElementById('warningBar');
+    if (autoPlaced.length > 0) {
+        warnBar.classList.remove('hidden');
+        warnBar.innerHTML = `<svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg> ${autoPlaced.length} room(s) had no coordinates - auto-placed for preview.`;
+    } else {
+        warnBar.classList.add('hidden');
+    }
+
+    if (!rooms.length) {
+        ctx.fillStyle = '#556';
+        ctx.font = '14px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('No rooms on this floor', W / 2, H / 2);
+        updateInfoBar(option, rooms);
+        buildLegend(rooms);
+        return;
+    }
+
+    let wMinX = Infinity, wMinY = Infinity, wMaxX = -Infinity, wMaxY = -Infinity;
+    rooms.forEach(r => {
+        wMinX = Math.min(wMinX, r.x);
+        wMinY = Math.min(wMinY, r.y);
+        wMaxX = Math.max(wMaxX, r.x + r.width);
+        wMaxY = Math.max(wMaxY, r.y + r.depth);
+    });
+
+    const worldW = wMaxX - wMinX || 10;
+    const worldH = wMaxY - wMinY || 10;
+
+    const margin = 80;
+    const fitScaleX = (W - margin * 2) / worldW;
+    const fitScaleY = (H - margin * 2) / worldH;
+    const fitScale = Math.min(fitScaleX, fitScaleY);
+    const S = fitScale * zoom;
+
+    const drawW = worldW * S;
+    const drawH = worldH * S;
+    const originX = (W - drawW) / 2 + panX;
+    const originY = (H - drawH) / 2 + panY;
+
+    function sx(wx) { return originX + (wx - wMinX) * S; }
+    function sy(wy) { return originY + drawH - (wy - wMinY) * S; }
+
+    // Grid
+    if (S > 4) {
+        for (let wx = Math.floor(wMinX) - 1; wx <= Math.ceil(wMaxX) + 1; wx++) {
+            const x = sx(wx);
+            if (x < 0 || x > W) continue;
+            ctx.strokeStyle = (wx % 5 === 0) ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.025)';
+            ctx.lineWidth = 0.5;
+            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+        }
+        for (let wy = Math.floor(wMinY) - 1; wy <= Math.ceil(wMaxY) + 1; wy++) {
+            const y = sy(wy);
+            if (y < 0 || y > H) continue;
+            ctx.strokeStyle = (wy % 5 === 0) ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.025)';
+            ctx.lineWidth = 0.5;
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+        }
+    }
+
+    const hx1 = sx(wMinX), hy1 = sy(wMaxY);
+    ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(hx1, hy1, drawW, drawH);
+
+    hitBoxes = [];
+
+    const sorted = [...rooms].sort((a, b) => {
+        const ai = a.is_corridor ? 0 : 1;
+        const bi = b.is_corridor ? 0 : 1;
+        return ai - bi;
+    });
+
+    sorted.forEach(room => {
+        const x1 = sx(room.x);
+        const y1 = sy(room.y + room.depth);
+        const wpx = room.width * S;
+        const hpx = room.depth * S;
+        const col = getColor(room.name);
+
+        ctx.fillStyle = col.fill;
+        ctx.fillRect(x1, y1, wpx, hpx);
+
+        if (room._auto_placed) {
+            ctx.setLineDash([4, 4]);
+            ctx.strokeStyle = '#f5c542';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(x1, y1, wpx, hpx);
+            ctx.setLineDash([]);
+        }
+
+        ctx.strokeStyle = col.stroke;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x1, y1, wpx, hpx);
+
+        hitBoxes.push({
+            x: x1, y: y1, w: wpx, h: hpx,
+            name: room.name, width: room.width, depth: room.depth,
+            area: room.width * room.depth,
+            zone: room.zone,
+            color: col.label,
+            floor: room._floor,
+            autoPlaced: room._auto_placed || false,
+        });
+
+        if (wpx > 28 && hpx > 22) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(x1 + 2, y1 + 2, wpx - 4, hpx - 4);
+            ctx.clip();
+
+            const maxFont = Math.min(14, wpx * 0.13, hpx * 0.22);
+            const fontSize = Math.max(7, maxFont);
+
+            let displayName = room.name;
+            const maxChars = Math.max(3, Math.floor(wpx / (fontSize * 0.55)));
+            if (displayName.length > maxChars) {
+                const words = displayName.split(/\s+/);
+                if (words.length > 1) {
+                    displayName = words.map(w => w[0]).join('');
+                } else {
+                    displayName = displayName.slice(0, maxChars - 1) + '...';
+                }
+            }
+
+            ctx.fillStyle = col.label;
+            ctx.font = `bold ${fontSize}px "Space Grotesk", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            const centerX = x1 + wpx / 2;
+            const centerY = y1 + hpx / 2;
+            const showDims = wpx > 50 && hpx > 38;
+
+            ctx.fillText(displayName.toUpperCase(), centerX, centerY - (showDims ? fontSize * 0.55 : 0));
+
+            if (showDims) {
+                const dimSize = Math.max(6, fontSize * 0.65);
+                ctx.fillStyle = 'rgba(160,170,190,0.65)';
+                ctx.font = `${dimSize}px "Space Grotesk", monospace`;
+                ctx.fillText(`${room.width}x${room.depth}m`, centerX, centerY + fontSize * 0.5);
+            }
+
+            if (wpx > 80 && hpx > 58) {
+                const areaSize = Math.max(6, fontSize * 0.55);
+                ctx.fillStyle = 'rgba(140,150,170,0.45)';
+                ctx.font = `${areaSize}px "Space Grotesk", monospace`;
+                ctx.fillText(`${(room.width * room.depth).toFixed(1)} m2`, centerX, centerY + fontSize * 1.15);
+            }
+
+            ctx.restore();
+        }
+    });
+
+    // Dimensions
+    ctx.fillStyle = 'rgba(180,190,210,0.55)';
+    ctx.font = '11px "Space Grotesk", sans-serif';
+    ctx.textAlign = 'center';
+
+    const dimBottomY = hy1 + drawH + 24;
+    ctx.fillText(`${worldW.toFixed(1)} m`, hx1 + drawW / 2, dimBottomY);
+    ctx.strokeStyle = 'rgba(180,190,210,0.25)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(hx1, dimBottomY - 14); ctx.lineTo(hx1 + drawW, dimBottomY - 14); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(hx1, dimBottomY - 18); ctx.lineTo(hx1, dimBottomY - 10); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(hx1 + drawW, dimBottomY - 18); ctx.lineTo(hx1 + drawW, dimBottomY - 10); ctx.stroke();
+
+    updateInfoBar(option, rooms);
+    buildLegend(rooms);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// 3D RENDERER (Isometric)
+// ═══════════════════════════════════════════════════════════════
+function render3DView() {
+    const option = DATA.options.find(o => o.id === SELECTED);
+    if (!option) return;
+
+    const rooms = getRoomsForFloor(option, SELECTED_FLOOR);
+    
+    const canvas = document.getElementById('floorCanvas');
+    const wrap = document.getElementById('canvasWrap');
+    const ctx = canvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+
+    const W = wrap.clientWidth;
+    const H = Math.max(wrap.clientHeight, 500);
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    ctx.fillStyle = '#08090c';
+    ctx.fillRect(0, 0, W, H);
+
+    const autoPlaced = rooms.filter(r => r._auto_placed);
+    const warnBar = document.getElementById('warningBar');
+    if (autoPlaced.length > 0) {
+        warnBar.classList.remove('hidden');
+        warnBar.innerHTML = `<svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg> ${autoPlaced.length} room(s) auto-placed. 3D view is approximate.`;
+    } else {
+        warnBar.classList.add('hidden');
+    }
+
+    if (!rooms.length) {
+        ctx.fillStyle = '#556';
+        ctx.font = '14px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('No rooms on this floor', W / 2, H / 2);
+        updateInfoBar(option, rooms);
+        buildLegend(rooms);
+        return;
+    }
+
+    // Calculate bounds
+    let wMinX = Infinity, wMinY = Infinity, wMaxX = -Infinity, wMaxY = -Infinity;
+    rooms.forEach(r => {
+        wMinX = Math.min(wMinX, r.x);
+        wMinY = Math.min(wMinY, r.y);
+        wMaxX = Math.max(wMaxX, r.x + r.width);
+        wMaxY = Math.max(wMaxY, r.y + r.depth);
+    });
+
+    const worldW = wMaxX - wMinX || 10;
+    const worldH = wMaxY - wMinY || 10;
+    const worldCenterX = (wMinX + wMaxX) / 2;
+    const worldCenterY = (wMinY + wMaxY) / 2;
+
+    const isoAngle = Math.PI / 6; // 30 degrees
+    const wallHeight = 2.8; // meters
+
+    // Iso projection helper
+    function toIso(x, y, z = 0) {
+        const ix = (x - worldCenterX) * Math.cos(isoAngle) - (y - worldCenterY) * Math.cos(isoAngle);
+        const iy = (x - worldCenterX) * Math.sin(isoAngle) + (y - worldCenterY) * Math.sin(isoAngle) - z;
+        return { x: ix, y: iy };
+    }
+
+    // Fit to screen
+    const margin = 120;
+    const corners = [
+        toIso(wMinX, wMinY),
+        toIso(wMaxX, wMinY),
+        toIso(wMinX, wMaxY),
+        toIso(wMaxX, wMaxY)
+    ];
+    
+    const isoMinX = Math.min(...corners.map(c => c.x));
+    const isoMaxX = Math.max(...corners.map(c => c.x));
+    const isoMinY = Math.min(...corners.map(c => c.y)) - wallHeight;
+    const isoMaxY = Math.max(...corners.map(c => c.y));
+
+    const isoW = isoMaxX - isoMinX || 10;
+    const isoH = isoMaxY - isoMinY || 10;
+
+    const fitScaleX = (W - margin * 2) / isoW;
+    const fitScaleY = (H - margin * 2) / isoH;
+    const S = Math.min(fitScaleX, fitScaleY) * zoom * 0.8;
+
+    const originX = W / 2 + panX;
+    const originY = H / 2 + panY - (isoH * S * 0.1);
+
+    function sx(ix) { return originX + ix * S; }
+    function sy(iy) { return originY + iy * S; }
+
+    hitBoxes = []; 
+
+    // Sort rooms (painter's algorithm)
+    const sortedRooms = [...rooms].sort((a, b) => {
+        const aDepth = (a.x + a.width/2) + (a.y + a.depth/2);
+        const bDepth = (b.x + b.width/2) + (b.y + b.depth/2);
+        return aDepth - bDepth;
+    });
+
+    sortedRooms.forEach(room => {
+        const col = getColor(room.name);
+        
+        const topColor = col.fill;
+        const leftColor = shadeColor(col.fill, -25);
+        const rightColor = shadeColor(col.fill, -40);
+
+        // Floor corners (z=0)
+        const fbl = toIso(room.x, room.y, 0);
+        const fbr = toIso(room.x + room.width, room.y, 0);
+        const ftl = toIso(room.x, room.y + room.depth, 0);
+        const ftr = toIso(room.x + room.width, room.y + room.depth, 0);
+
+        // Ceiling corners (z=wallHeight)
+        const cbl = toIso(room.x, room.y, wallHeight);
+        const cbr = toIso(room.x + room.width, room.y, wallHeight);
+        const ctl = toIso(room.x, room.y + room.depth, wallHeight);
+        const ctr = toIso(room.x + room.width, room.y + room.depth, wallHeight);
+
+        // Draw Left Face
+        ctx.beginPath();
+        ctx.moveTo(sx(fbl.x), sy(fbl.y));
+        ctx.lineTo(sx(ftl.x), sy(ftl.y));
+        ctx.lineTo(sx(ctl.x), sy(ctl.y));
+        ctx.lineTo(sx(cbl.x), sy(cbl.y));
+        ctx.closePath();
+        ctx.fillStyle = leftColor;
+        ctx.fill();
+        ctx.strokeStyle = col.stroke;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Draw Right Face
+        ctx.beginPath();
+        ctx.moveTo(sx(ftl.x), sy(ftl.y));
+        ctx.lineTo(sx(ftr.x), sy(ftr.y));
+        ctx.lineTo(sx(ctr.x), sy(ctr.y));
+        ctx.lineTo(sx(ctl.x), sy(ctl.y));
+        ctx.closePath();
+        ctx.fillStyle = rightColor;
+        ctx.fill();
+        ctx.stroke();
+
+        // Draw Top Face
+        ctx.beginPath();
+        ctx.moveTo(sx(cbl.x), sy(cbl.y));
+        ctx.lineTo(sx(cbr.x), sy(cbr.y));
+        ctx.lineTo(sx(ctr.x), sy(ctr.y));
+        ctx.lineTo(sx(ctl.x), sy(ctl.y));
+        ctx.closePath();
+        ctx.fillStyle = topColor;
+        ctx.fill();
+        ctx.strokeStyle = col.stroke;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Label
+        const centerTop = toIso(room.x + room.width/2, room.y + room.depth/2, wallHeight + 0.2);
+        const labelX = sx(centerTop.x);
+        const labelY = sy(centerTop.y);
+        
+        hitBoxes.push({
+            x: labelX - 40, y: labelY - 20, w: 80, h: 40,
+            name: room.name, width: room.width, depth: room.depth,
+            area: room.width * room.depth,
+            zone: room.zone, color: col.label, floor: room._floor,
+            autoPlaced: room._auto_placed || false
+        });
+
+        ctx.fillStyle = col.label;
+        ctx.font = `bold 11px "Space Grotesk", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        let label = room.name.length > 12 ? room.name.substring(0, 10) + '..' : room.name;
+        ctx.fillText(label.toUpperCase(), labelX, labelY);
+    });
+
+    // 3D Label
+    ctx.fillStyle = 'rgba(180,190,210,0.3)';
+    ctx.font = '10px "Space Grotesk", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('3D Isometric View', 15, H - 15);
+
+    updateInfoBar(option, rooms);
+    buildLegend(rooms);
+}
+
+function shadeColor(color, percent) {
+    const num = parseInt(color.replace('#', ''), 16);
+    const amt = Math.round(2.55 * percent);
+    const R = Math.max(0, Math.min(255, (num >> 16) + amt));
+    const G = Math.max(0, Math.min(255, ((num >> 8) & 0x00FF) + amt));
+    const B = Math.max(0, Math.min(255, (num & 0x0000FF) + amt));
+    return '#' + (0x1000000 + R * 0x10000 + G * 0x100 + B).toString(16).slice(1);
+}
+
+
+function updateInfoBar(option, rooms) {
+    const totalArea = rooms.reduce((s, r) => s + r.width * r.depth, 0);
+    const floorLabel = SELECTED_FLOOR === 0 ? 'Ground Floor' : `Floor ${SELECTED_FLOOR}`;
+
+    document.getElementById('infoBar').innerHTML = [
+        `<span class="text-[var(--text)] font-medium">Option ${option.id}</span>`,
+        option.description,
+        `<span class="text-[var(--accent2)]">${floorLabel}</span>`,
+        `${rooms.length} rooms`,
+        `${totalArea.toFixed(1)} m2`,
+        `<span class="text-[var(--muted)]">${(zoom * 100).toFixed(0)}% zoom</span>`,
+        `<span class="text-[var(--accent)]">${VIEW_MODE}</span>`
+    ].join(' <span class="text-[var(--border)]">·</span> ');
+}
+
+function buildLegend(rooms) {
+    const el = document.getElementById('legendBar');
+    if (!rooms?.length) { el.innerHTML = ''; return; }
+
+    const seen = new Map();
+    rooms.forEach(r => {
+        const n = (r.name || '').toLowerCase();
+        let key = 'other';
+        for (const k of Object.keys(COLORS)) { if (n.includes(k)) { key = k; break; } }
+        if (!seen.has(key)) seen.set(key, getColor(r.name));
+    });
+
+    el.innerHTML = [...seen.entries()].map(([name, col]) => `
+        <div class="flex items-center gap-2 text-[var(--muted)]">
+            <div class="w-3 h-3 rounded-sm" style="background:${col.fill};border:1px solid ${col.stroke}"></div>
+            <span class="capitalize">${name}</span>
+        </div>
+    `).join('');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ZOOM / PAN
+// ═══════════════════════════════════════════════════════════════
+function doZoom(factor) {
+    zoom = Math.max(0.2, Math.min(6, zoom * factor));
+    renderFloorPlan();
+}
+
+function resetView() { zoom = 1; panX = 0; panY = 0; }
+
+const wrap = document.getElementById('canvasWrap');
+
+wrap.addEventListener('wheel', e => {
+    e.preventDefault();
+    doZoom(e.deltaY < 0 ? 1.15 : 0.87);
+}, { passive: false });
+
+wrap.addEventListener('mousedown', e => {
+    if (e.button !== 0) return;
+    dragging = true;
+    dragLastX = e.clientX;
+    dragLastY = e.clientY;
+    wrap.classList.add('dragging');
+});
+
+window.addEventListener('mousemove', e => {
+    if (dragging) {
+        panX += e.clientX - dragLastX;
+        panY += e.clientY - dragLastY;
+        dragLastX = e.clientX;
+        dragLastY = e.clientY;
+        renderFloorPlan();
+    }
+    updateTooltip(e);
+});
+
+window.addEventListener('mouseup', () => {
+    dragging = false;
+    wrap.classList.remove('dragging');
+});
+
+// ═══════════════════════════════════════════════════════════════
+// TOOLTIP
+// ═══════════════════════════════════════════════════════════════
+function updateTooltip(e) {
+    const canvas = document.getElementById('floorCanvas');
+    const tip = document.getElementById('tooltip');
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+
+    let hit = null;
+    for (let i = hitBoxes.length - 1; i >= 0; i--) {
+        const b = hitBoxes[i];
+        if (mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h) {
+            hit = b; break;
+        }
+    }
+
+    if (hit && !dragging) {
+        tip.innerHTML = `
+            <div class="tt-name" style="color:${hit.color}">${hit.name}</div>
+            <div class="tt-row"><span>Size</span><span>${hit.width} x ${hit.depth} m</span></div>
+            <div class="tt-row"><span>Area</span><span>${hit.area.toFixed(1)} m2</span></div>
+            <div class="tt-row"><span>Zone</span><span>${hit.zone || '—'}</span></div>
+            ${hit.autoPlaced ? '<div class="text-[var(--warning)] text-xs mt-2">Auto-placed</div>' : ''}
+        `;
+        let tx = mx + 16, ty = my - 10;
+        tip.style.left = tx + 'px';
+        tip.style.top = ty + 'px';
+        tip.classList.add('show');
+
+        requestAnimationFrame(() => {
+            const tr = tip.getBoundingClientRect();
+            if (tr.right > rect.right - 5) tip.style.left = (mx - tr.width - 10) + 'px';
+            if (tr.bottom > rect.bottom - 5) tip.style.top = (my - tr.height - 10) + 'px';
+        });
+    } else {
+        tip.classList.remove('show');
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// OPTION CARDS
+// ═══════════════════════════════════════════════════════════════
+function buildCards() {
+    const grid = document.getElementById('optionsGrid');
+    const dxfC = document.getElementById('dxfContainer');
+    const dxfB = document.getElementById('dxfButtons');
+    grid.innerHTML = '';
+    dxfB.innerHTML = '';
+
+    DATA.options.forEach(opt => {
+        const card = document.createElement('div');
+        card.className = `option-card card-hover bg-[var(--surface2)] border ${opt.id === SELECTED ? 'border-[var(--accent)] shadow-[0_0_0_3px_rgba(232,93,36,0.15)]' : 'border-[var(--border)]'} rounded-xl overflow-hidden cursor-pointer`;
+        card.dataset.id = opt.id;
+        card.onclick = () => pickOption(opt.id);
+
+        let html = '';
+        opt.floors.forEach(f => {
+            const floorLabel = f.level === 0 ? 'Ground Floor' : `Floor ${f.level}`;
+            if (opt.floors.length > 1) {
+                html += `<div class="text-xs font-semibold text-[var(--accent2)] py-2 border-b border-[var(--border)]">${floorLabel}</div>`;
+            }
+
+            const maxShow = 6;
+            const visible = f.rooms.slice(0, maxShow);
+            const remaining = f.rooms.length - maxShow;
+
+            visible.forEach(r => {
+                const col = getColor(r.name);
+                const coordInfo = r._has_coords ? '' : ' <span class="no-coords">(no pos)</span>';
+                html += `
+                    <div class="flex justify-between py-2 border-b border-[var(--border)] text-sm last:border-0">
+                        <span class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full" style="background:${col.stroke}"></span>
+                            <span class="text-[var(--text)]">${r.name}</span>
+                            ${coordInfo}
+                        </span>
+                        <span class="text-[var(--muted)] font-mono text-xs">${r.width}x${r.depth}</span>
+                    </div>
+                `;
+            });
+
+            if (remaining > 0) {
+                html += `<div class="text-[var(--muted)] text-xs py-2">+${remaining} more rooms</div>`;
+            }
+        });
+
+        card.innerHTML = `
+            <div class="px-4 py-3 bg-[var(--surface3)] border-b border-[var(--border)] flex justify-between items-center">
+                <h3 class="font-display font-semibold">Option ${opt.id}</h3>
+                <span class="bg-[var(--accent2)] text-white px-2 py-1 rounded-lg text-xs font-bold">${opt.allRooms.length}r · ${opt.floors.length}F</span>
+            </div>
+            <div class="p-4">
+                <div class="max-h-52 overflow-y-auto">${html}</div>
+                <div class="mt-4 pt-4 border-t border-[var(--border)] flex justify-between items-center">
+                    <span class="text-xs text-[var(--muted)]">Total Area</span>
+                    <span class="font-display font-bold text-[var(--accent)]">${opt.totalArea.toFixed(1)} m2</span>
+                </div>
+                ${opt.violations.length ? `<div class="text-[var(--error)] text-xs mt-2 flex items-center gap-1"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg> ${opt.violations.length} violation(s)</div>` : ''}
+            </div>
+        `;
+        grid.appendChild(card);
+    });
+
+    if (DATA.dxfFiles.length) {
+        show('dxfContainer');
+        DATA.dxfFiles.forEach(f => {
+            const a = document.createElement('a');
+            a.href = '/download/' + encodeURIComponent(f);
+            a.className = 'px-4 py-2.5 bg-[var(--surface2)] border border-[var(--border)] rounded-xl text-sm hover:border-[var(--accent)] hover:text-[var(--accent)] transition-all flex items-center gap-2';
+            a.download = f;
+            a.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg> ${f}`;
+            dxfB.appendChild(a);
+        });
+        const all = document.createElement('a');
+        all.href = '/download-all';
+        all.className = 'px-4 py-2.5 bg-[var(--accent)] text-white rounded-xl text-sm font-medium hover:opacity-90 transition-all flex items-center gap-2';
+        all.download = 'all_layouts.zip';
+        all.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg> Download All`;
+        dxfB.appendChild(all);
+    } else {
+        hide('dxfContainer');
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════════════════════
+function show(id) { document.getElementById(id).classList.remove('hidden'); }
+function hide(id) { document.getElementById(id).classList.add('hidden'); }
+function setText(id, v) { document.getElementById(id).textContent = v; }
+function showError(msg) { show('errorBox'); setText('errorMsg', msg); }
+
+async function startNewSession() {
+    await clearAndReset();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// TEST DATA LOADER
+// ═══════════════════════════════════════════════════════════════
+function loadTestData() {
+    const raw = {
+        "options": [
+            {
+                "option_id": 1,
+                "description": "Compact 2-bedroom layout",
+                "floors": [
+                    {
+                        "level": 0,
+                        "rooms": [
+                            { "name": "Living Room", "width": 4.0, "depth": 4.0, "zone": "front", "has_window": true, "door_width": 1.0, "plumbing": false, "x": 20.7, "y": 17.5, "_corr_x": 19.3 },
+                            { "name": "Kitchen", "width": 4.0, "depth": 4.0, "zone": "middle", "has_window": true, "door_width": 0.8, "plumbing": true, "x": 15.3, "y": 17.5, "_corr_x": 19.3 },
+                            { "name": "Corridor", "width": 1.4, "depth": 4.0, "zone": "middle", "has_window": false, "door_width": 0, "plumbing": false, "x": 19.3, "y": 17.5, "is_corridor": true }
+                        ]
+                    },
+                    {
+                        "level": 1,
+                        "rooms": [
+                            { "name": "Master Bedroom", "width": 3.0, "depth": 3.0, "zone": "rear", "has_window": true, "door_width": 0.9, "plumbing": false },
+                            { "name": "Bedroom 1", "width": 3.0, "depth": 4.0, "zone": "rear", "has_window": true, "door_width": 0.9, "plumbing": false }
+                        ]
+                    }
+                ],
+                "violations": [],
+                "plot": { "width": 40.0, "depth": 40.0 },
+                "setbacks": { "front": 3.0, "rear": 2.0, "left": 1.5, "right": 1.5 },
+                "buildable_area": { "width": 37.0, "depth": 35.0, "area": 1295.0 },
+                "far": 1.5,
+                "max_built_up": 2400.0
+            },
+            {
+                "option_id": 2,
+                "description": "Standard 2-bedroom layout",
+                "floors": [
+                    {
+                        "level": 0,
+                        "rooms": [
+                            { "name": "Living Room", "width": 4.0, "depth": 4.0, "zone": "front", "has_window": true, "door_width": 1.0, "plumbing": false, "x": 15.2, "y": 17.5, "_corr_x": 19.2 },
+                            { "name": "Dining Room", "width": 4.0, "depth": 4.0, "zone": "front", "has_window": true, "door_width": 0.85, "plumbing": false, "x": 20.8, "y": 17.5, "_corr_x": 19.2 },
+                            { "name": "Corridor", "width": 1.6, "depth": 4.0, "zone": "middle", "has_window": false, "door_width": 0, "plumbing": false, "x": 19.2, "y": 17.5, "is_corridor": true }
+                        ]
+                    },
+                    {
+                        "level": 1,
+                        "rooms": [
+                            { "name": "Kitchen", "width": 3.0, "depth": 3.0, "zone": "middle", "has_window": true, "door_width": 0.85, "plumbing": true }
+                        ]
+                    }
+                ],
+                "violations": [],
+                "plot": { "width": 40.0, "depth": 40.0 },
+                "setbacks": { "front": 3.0, "rear": 2.0, "left": 1.5, "right": 1.5 },
+                "buildable_area": { "width": 37.0, "depth": 35.0, "area": 1295.0 },
+                "far": 1.5,
+                "max_built_up": 2400.0
+            },
+            {
+                "option_id": 3,
+                "description": "Spacious 2-bedroom layout",
+                "floors": [
+                    {
+                        "level": 0,
+                        "rooms": [
+                            { "name": "Living Room", "width": 6.5, "depth": 5.0, "zone": "front", "has_window": true, "door_width": 1.0, "plumbing": false, "x": 20.9, "y": 19.25, "_corr_x": 19.1 },
+                            { "name": "Dining Room", "width": 5.0, "depth": 4.5, "zone": "front", "has_window": true, "door_width": 0.9, "plumbing": false, "x": 20.9, "y": 14.75, "_corr_x": 19.1 },
+                            { "name": "Corridor", "width": 1.8, "depth": 9.5, "zone": "middle", "has_window": false, "door_width": 0, "plumbing": false, "x": 19.1, "y": 14.75, "is_corridor": true },
+                            { "name": "Master Bedroom", "width": 4.5, "depth": 4.5, "zone": "rear", "has_window": true, "door_width": 0.9, "plumbing": false, "x": 14.6, "y": 14.75, "_corr_x": 19.1 },
+                            { "name": "Attached Bathroom", "width": 2.0, "depth": 4.5, "zone": "rear", "has_window": false, "door_width": 0.8, "plumbing": true, "x": 12.6, "y": 14.75, "_corr_x": 19.1 }
+                        ]
+                    }
+                ],
+                "violations": [],
+                "plot": { "width": 40.0, "depth": 40.0 },
+                "setbacks": { "front": 3.0, "rear": 2.0, "left": 1.5, "right": 1.5 },
+                "buildable_area": { "width": 37.0, "depth": 35.0, "area": 1295.0 },
+                "far": 1.5,
+                "max_built_up": 2400.0
+            }
+        ],
+        "plot_width": 40.0,
+        "plot_depth": 40.0,
+        "dxf_files": []
+    };
+
+    processAndDisplay(raw);
+}
+
+// Resize handler
+let resizeT;
+window.addEventListener('resize', () => {
+    clearTimeout(resizeT);
+    resizeT = setTimeout(() => renderFloorPlan(), 150);
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    if (e.key >= '1' && e.key <= '9' && DATA) {
+        const idx = +e.key - 1;
+        if (idx < DATA.options.length) { e.preventDefault(); pickOption(DATA.options[idx].id); }
+    }
+    if (e.key === '+' || e.key === '=') { e.preventDefault(); doZoom(1.3); }
+    if (e.key === '-') { e.preventDefault(); doZoom(0.7); }
+    if (e.key === 'r' || e.key === 'R') { e.preventDefault(); resetView(); renderFloorPlan(); }
+    if (e.key === 'f' || e.key === 'F') {
+        if (!DATA) return;
+        const option = DATA.options.find(o => o.id === SELECTED);
+        if (!option || option.floors.length <= 1) return;
+        e.preventDefault();
+        const levels = option.floors.map(f => f.level);
+        const curIdx = levels.indexOf(SELECTED_FLOOR);
+        SELECTED_FLOOR = levels[(curIdx + 1) % levels.length];
+        buildFloorTabs();
+        resetView();
+        renderFloorPlan();
+    }
+});
+
+// Initialize plot area preview
+updatePlotAreaPreview();
+</script>
+</body>
+</html>

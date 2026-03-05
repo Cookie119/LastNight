@@ -1,0 +1,75 @@
+{
+  "options": [
+    {
+      "option_id": 1,
+      "description": "Compact 3-master-bedroom layout",
+      "floors": [
+        {
+          "level": 0,
+          "rooms": [
+            {"name":"Living Room","width":4.5,"depth":4.5,"zone":"front","has_window":true,"door_width":1.0,"plumbing":false,"adjacent_to":["Corridor","Dining Room"]},
+            {"name":"Dining Room","width":3.5,"depth":3.5,"zone":"front","has_window":true,"door_width":0.9,"plumbing":false,"adjacent_to":["Corridor","Kitchen","Living Room"]},
+            {"name":"Corridor","width":1.5,"depth":1.5,"zone":"middle","has_window":false,"door_width":0,"plumbing":false,"adjacent_to":["Living Room","Dining Room","Kitchen","Master Bedroom 1","Master Bedroom 2","Master Bedroom 3","Common Bathroom"]},
+            {"name":"Kitchen","width":3.0,"depth":3.5,"zone":"middle","has_window":true,"door_width":0.9,"plumbing":true,"adjacent_to":["Corridor","Dining Room"]},
+            {"name":"Master Bedroom 1","width":4.0,"depth":4.0,"zone":"rear","has_window":true,"door_width":0.9,"plumbing":false,"adjacent_to":["Corridor","Attached Bathroom 1"]},
+            {"name":"Attached Bathroom 1","width":1.8,"depth":2.2,"zone":"rear","has_window":false,"door_width":0.8,"plumbing":true,"adjacent_to":["Master Bedroom 1"]},
+            {"name":"Master Bedroom 2","width":4.0,"depth":4.0,"zone":"rear","has_window":true,"door_width":0.9,"plumbing":false,"adjacent_to":["Corridor","Attached Bathroom 2"]},
+            {"name":"Attached Bathroom 2","width":1.8,"depth":2.2,"zone":"rear","has_window":false,"door_width":0.8,"plumbing":true,"adjacent_to":["Master Bedroom 2"]},
+            {"name":"Master Bedroom 3","width":4.0,"depth":4.0,"zone":"rear","has_window":true,"door_width":0.9,"plumbing":false,"adjacent_to":["Corridor","Attached Bathroom 3"]},
+            {"name":"Attached Bathroom 3","width":1.8,"depth":2.2,"zone":"rear","has_window":false,"door_width":0.8,"plumbing":true,"adjacent_to":["Master Bedroom 3"]},
+            {"name":"Common Bathroom","width":1.8,"depth":2.2,"zone":"rear","has_window":false,"door_width":0.8,"plumbing":true,"adjacent_to":["Corridor"]}
+          ]
+        }
+      ],
+      "violations": []
+    },
+    {
+      "option_id": 2,
+      "description": "Standard 3-master-bedroom layout",
+      "floors": [
+        {
+          "level": 0,
+          "rooms": [
+            {"name":"Living Room","width":5.0,"depth":5.0,"zone":"front","has_window":true,"door_width":1.0,"plumbing":false,"adjacent_to":["Corridor","Dining Room"]},
+            {"name":"Dining Room","width":4.0,"depth":4.0,"zone":"front","has_window":true,"door_width":0.9,"plumbing":false,"adjacent_to":["Corridor","Kitchen","Living Room"]},
+            {"name":"Corridor","width":1.5,"depth":1.5,"zone":"middle","has_window":false,"door_width":0,"plumbing":false,"adjacent_to":["Living Room","Dining Room","Kitchen","Master Bedroom 1","Master Bedroom 2","Master Bedroom 3","Common Bathroom"]},
+            {"name":"Kitchen","width":3.5,"depth":4.0,"zone":"middle","has_window":true,"door_width":0.9,"plumbing":true,"adjacent_to":["Corridor","Dining Room"]},
+            {"name":"Master Bedroom 1","width":4.5,"depth":4.5,"zone":"rear","has_window":true,"door_width":0.9,"plumbing":false,"adjacent_to":["Corridor","Attached Bathroom 1"]},
+            {"name":"Attached Bathroom 1","width":2.0,"depth":2.5,"zone":"rear","has_window":false,"door_width":0.8,"plumbing":true,"adjacent_to":["Master Bedroom 1"]},
+            {"name":"Master Bedroom 2","width":4.5,"depth":4.5,"zone":"rear","has_window":true,"door_width":0.9,"plumbing":false,"adjacent_to":["Corridor","Attached Bathroom 2"]},
+            {"name":"Attached Bathroom 2","width":2.0,"depth":2.5,"zone":"rear","has_window":false,"door_width":0.8,"plumbing":true,"adjacent_to":["Master Bedroom 2"]},
+            {"name":"Master Bedroom 3","width":4.5,"depth":4.5,"zone":"rear","has_window":true,"door_width":0.9,"plumbing":false,"adjacent_to":["Corridor","Attached Bathroom 3"]},
+            {"name":"Attached Bathroom 3","width":2.0,"depth":2.5,"zone":"rear","has_window":false,"door_width":0.8,"plumbing":true,"adjacent_to":["Master Bedroom 3"]},
+            {"name":"Common Bathroom","width":2.0,"depth":2.5,"zone":"rear","has_window":false,"door_width":0.8,"plumbing":true,"adjacent_to":["Corridor"]}
+          ]
+        }
+      ],
+      "violations": []
+    },
+    {
+      "option_id": 3,
+      "description": "Spacious 3-master-bedroom layout",
+      "floors": [
+        {
+          "level": 0,
+          "rooms": [
+            {"name":"Living Room","width":6.0,"depth":6.0,"zone":"front","has_window":true,"door_width":1.0,"plumbing":false,"adjacent_to":["Corridor","Dining Room"]},
+            {"name":"Dining Room","width":5.0,"depth":5.0,"zone":"front","has_window":true,"door_width":0.9,"plumbing":false,"adjacent_to":["Corridor","Kitchen","Living Room"]},
+            {"name":"Corridor","width":1.5,"depth":1.5,"zone":"middle","has_window":false,"door_width":0,"plumbing":false,"adjacent_to":["Living Room","Dining Room","Kitchen","Study Room","Master Bedroom 1","Master Bedroom 2","Master Bedroom 3","Common Bathroom"]},
+            {"name":"Kitchen","width":4.0,"depth":4.5,"zone":"middle","has_window":true,"door_width":0.9,"plumbing":true,"adjacent_to":["Corridor","Dining Room"]},
+            {"name":"Study Room","width":3.5,"depth":3.5,"zone":"middle","has_window":true,"door_width":0.9,"plumbing":false,"adjacent_to":["Corridor"]},
+            {"name":"Master Bedroom 1","width":5.5,"depth":5.5,"zone":"rear","has_window":true,"door_width":0.9,"plumbing":false,"adjacent_to":["Corridor","Attached Bathroom 1"]},
+            {"name":"Attached Bathroom 1","width":2.2,"depth":2.8,"zone":"rear","has_window":false,"door_width":0.8,"plumbing":true,"adjacent_to":["Master Bedroom 1"]},
+            {"name":"Master Bedroom 2","width":5.5,"depth":5.5,"zone":"rear","has_window":true,"door_width":0.9,"plumbing":false,"adjacent_to":["Corridor","Attached Bathroom 2"]},
+            {"name":"Attached Bathroom 2","width":2.2,"depth":2.8,"zone":"rear","has_window":false,"door_width":0.8,"plumbing":true,"adjacent_to":["Master Bedroom 2"]},
+            {"name":"Master Bedroom 3","width":5.5,"depth":5.5,"zone":"rear","has_window":true,"door_width":0.9,"plumbing":false,"adjacent_to":["Corridor","Attached Bathroom 3"]},
+            {"name":"Attached Bathroom 3","width":2.2,"depth":2.8,"zone":"rear","has_window":false,"door_width":0.8,"plumbing":true,"adjacent_to":["Master Bedroom 3"]},
+            {"name":"Common Bathroom","width":2.2,"depth":2.8,"zone":"rear","has_window":false,"door_width":0.8,"plumbing":true,"adjacent_to":["Corridor"]},
+            {"name":"Store Room","width":2.5,"depth":2.5,"zone":"rear","has_window":false,"door_width":0.8,"plumbing":false,"adjacent_to":["Corridor"]}
+          ]
+        }
+      ],
+      "violations": []
+    }
+  ]
+}
