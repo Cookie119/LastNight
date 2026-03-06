@@ -215,7 +215,7 @@ def call_groq_api(system_prompt: str, user_message: str) -> str:
                 {"role": "user", "content": user_message}
             ],
             max_tokens=4096,
-            temperature=0.7,
+            temperature=0.9,
         )
         
         return response.choices[0].message.content

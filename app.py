@@ -1,7 +1,7 @@
 """
 app.py — Architecture AI Flask backend.
-One session source: Flask cookie only.
-Geometry from math_engine is MERGED into the response — no null x/y.
+Geometry from math_engine merged into response. CSP scores surfaced.
+Single session source: Flask cookie only.
 """
 import os, sys, json, traceback, io, zipfile, copy
 from flask import Flask, render_template, request, jsonify, send_file, session
@@ -24,8 +24,7 @@ os.makedirs(OUTPUT_DIR, exist_ok=True)
 
 KEEP_ROOM_KEYS = {"name","width","depth","zone","has_window","door_width","plumbing","adjacent_to"}
 
-def _strip_for_session(plan: dict) -> dict:
-    """Strip computed geometry — save only room definitions for reprompt."""
+def _strip_for_session(plan):
     c = copy.deepcopy(plan)
     for opt in c.get("options", []):
         for k in ["house_rect","geometry","total_area"]:
@@ -35,7 +34,7 @@ def _strip_for_session(plan: dict) -> dict:
                               for r in floor.get("rooms", [])]
     return c
 
-def _session_summary() -> dict | None:
+def _session_summary():
     d = session.get("session_data")
     if not d or not d.get("options"):
         return None
@@ -69,35 +68,35 @@ def generate():
             return jsonify({"success":False,"error":"No prompt"}), 400
 
         existing = session.get("session_data") or None
-        print(f"\n{'='*60}\nPrompt: {prompt[:70]}\nPlot: {width}x{depth}  Session: {'modify' if existing else 'fresh'}")
+        print(f"\n{'='*60}\nPrompt : {prompt[:70]}\nPlot   : {width}x{depth}  Session: {'modify' if existing else 'fresh'}")
 
-        # ── Step 1: AI ──────────────────────────────────────────
+        # Step 1 — AI
         plan = process_user_input(prompt, width, depth, session_state=existing)
 
-        # ── Step 2: Validation (non-blocking) ───────────────────
+        # Step 2 — Validation (non-blocking)
         try:
             validation = validate_plan(plan)
         except Exception:
             validation = {"valid":True,"error_count":0,"errors":[],"summary":"skipped"}
 
-        # ── Step 3: Math engine → real x,y,door,house_rect ─────
+        # Step 3 — Geometry + CSP
         geometry = process_plan(plan)
 
-        # ── Step 4: DXF ────────────────────────────────────────
+        # Step 4 — DXF
         try:
             dxf_files = generate_all(plan, output_dir=OUTPUT_DIR)
         except Exception as e:
             print(f"DXF warning: {e}")
             dxf_files = []
 
-        # ── Save stripped plan to session ───────────────────────
+        # Save stripped plan to session
         stripped = _strip_for_session(plan)
         stripped["plot_width"] = width
         stripped["plot_depth"] = depth
         session["session_data"] = stripped
         session.modified = True
 
-        # ── Build response: merge geometry into rooms ───────────
+        # Build response — merge geometry (x,y,door,csp) into rooms
         geo_by_id = {g["option_id"]: g for g in geometry.get("geometry_options", [])}
         options_out = []
 
@@ -105,7 +104,7 @@ def generate():
             oid  = opt.get("option_id")
             geo  = geo_by_id.get(oid, {})
             hr   = geo.get("house_rect", {})
-            # build a lookup: room name → geometry room dict
+            csp  = geo.get("csp", {})
             geo_rooms = {r["name"]: r for r in geo.get("rooms", [])}
 
             floors_out = []
@@ -116,9 +115,8 @@ def generate():
                 for room in floor.get("rooms", []):
                     name = room.get("name","")
                     gr   = geo_rooms.get(name, {})
-                    # Prefer geometry dimensions (math engine may clamp them)
-                    w = round(gr.get("width",  room.get("width",  0)), 2)
-                    d = round(gr.get("depth",  room.get("depth",  0)), 2)
+                    w    = round(gr.get("width",  room.get("width",  0)), 2)
+                    d    = round(gr.get("depth",  room.get("depth",  0)), 2)
                     area = round(w * d, 2)
                     total_area += area
                     rooms_out.append({
@@ -129,7 +127,6 @@ def generate():
                         "zone":        room.get("zone",""),
                         "has_window":  room.get("has_window", True),
                         "plumbing":    room.get("plumbing", False),
-                        # ↓ real coordinates from math engine
                         "x":           gr.get("x"),
                         "y":           gr.get("y"),
                         "door":        gr.get("door"),
@@ -141,10 +138,11 @@ def generate():
                 "id":          oid,
                 "description": opt.get("description",""),
                 "total_area":  round(total_area, 2),
-                "floors":      floors_out,       # ← array, not count
+                "floors":      floors_out,
                 "house_rect":  hr,
                 "plot":        {"width": width, "depth": depth},
                 "violations":  opt.get("violations",[]),
+                "csp":         csp,
             })
 
         print(f"Done — {len(options_out)} options, {len(dxf_files)} DXF")

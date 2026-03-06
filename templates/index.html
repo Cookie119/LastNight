@@ -138,12 +138,11 @@
         @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
         .pulse { animation: pulse 2s infinite; }
     </style>
+    <!-- Three.js for 3D model -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body class="bg-pattern">
 <div class="max-w-[1680px] mx-auto p-4 md:p-6">
-
-    <!-- Session Status Banner — shown when a session already exists on load -->
-    <div id="sessionBanner" class="hidden mb-4 bg-[var(--surface)] border border-[var(--accent2)] rounded-xl px-4 py-3 flex items-center gap-3 text-sm"></div>
 
     <!-- Header -->
     <header class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
@@ -405,31 +404,6 @@
                 </div>
             </div>
         </div>
-
-        <!-- ── Modify / Reprompt Panel ── -->
-        <div class="mt-4 bg-[var(--surface)] border border-[var(--accent2)] rounded-2xl overflow-hidden">
-            <div class="px-5 py-3 bg-[var(--surface2)] border-b border-[var(--border)] flex items-center gap-3">
-                <svg class="w-4 h-4 text-[var(--accent2)] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
-                </svg>
-                <div>
-                    <h2 class="font-display font-semibold text-sm">Modify Layout</h2>
-                    <p class="text-xs text-[var(--muted)]">Describe changes — AI updates the existing plan, keeping everything else</p>
-                </div>
-            </div>
-            <div class="p-4 flex gap-3 items-end">
-                <textarea id="modifyPrompt" rows="2"
-                    class="flex-1 px-4 py-3 bg-[var(--surface2)] border border-[var(--border)] rounded-xl text-[var(--text)] resize-none focus:outline-none focus:border-[var(--accent2)] transition-all text-sm leading-relaxed"
-                    placeholder="e.g. Make master bedroom larger · Add a study room · Add second bathroom · Remove dining room"></textarea>
-                <button onclick="modifyLayout()" id="modifyBtn"
-                    class="px-5 py-3 bg-[var(--accent2)] hover:opacity-90 active:scale-95 text-white rounded-xl font-display font-semibold text-sm transition-all flex items-center gap-2 whitespace-nowrap self-stretch">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-                    </svg>
-                    Update
-                </button>
-            </div>
-        </div>
     </div>
 
     <!-- Error Box -->
@@ -482,106 +456,16 @@ function getColor(name) {
 // ═══════════════════════════════════════════════════════════════
 // STATE
 // ═══════════════════════════════════════════════════════════════
-let DATA     = null;
+let DATA = null;
 let SELECTED = 1;
 let SELECTED_FLOOR = 0;
-let SESSION  = null;   // server-side session summary
-let VIEW_MODE = '2D';
+let SESSION_ID = null;
+let VIEW_MODE = '2D'; // '2D' or '3D'
 
 let zoom = 1;
 let panX = 0, panY = 0;
 let dragging = false;
 let dragLastX = 0, dragLastY = 0;
-
-// ═══════════════════════════════════════════════════════════════
-// SESSION BANNER
-// ═══════════════════════════════════════════════════════════════
-function updateSessionBanner(sess) {
-    SESSION = sess;
-    const el = document.getElementById('sessionBanner');
-    if (!el) return;
-    if (!sess) { el.classList.add('hidden'); return; }
-
-    const roomList = sess.options.map(o =>
-        `<span class="font-medium">Opt ${o.id}</span>: ${o.room_count}r`
-    ).join(' &nbsp;·&nbsp; ');
-
-    el.innerHTML = `
-        <svg class="w-4 h-4 text-[var(--accent2)] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-        </svg>
-        <span class="flex-1">
-            <strong>Active session:</strong> ${sess.plot_width}m × ${sess.plot_depth}m &nbsp;·&nbsp; ${roomList}
-        </span>
-        <button onclick="resumeSession()"
-            class="px-3 py-1 bg-[var(--accent2)] text-white rounded-lg text-xs font-semibold hover:opacity-80 transition-all">
-            Resume
-        </button>
-        <button onclick="clearAndReset()"
-            class="px-3 py-1 border border-[var(--error)] text-[var(--error)] rounded-lg text-xs font-semibold hover:bg-[rgba(242,92,92,0.1)] transition-all ml-1">
-            Discard
-        </button>
-    `;
-    el.classList.remove('hidden');
-}
-
-async function loadSessionInfo() {
-    try {
-        const r = await fetch('/session-info');
-        const d = await r.json();
-        updateSessionBanner(d.session || null);
-    } catch(e) {}
-}
-
-async function resumeSession() {
-    if (!SESSION) return;
-    // Pre-fill form with session plot size, then trigger generation with session context
-    document.getElementById('width').value = SESSION.plot_width;
-    document.getElementById('depth').value = SESSION.plot_depth;
-    updatePlotAreaPreview();
-
-    const btn = document.getElementById('generateBtn');
-    btn.disabled = true;
-    hide('errorBox'); show('loading'); hide('results');
-    try {
-        const fd = new FormData();
-        fd.append('prompt', 'Regenerate the existing layout — keep all rooms exactly as they are');
-        fd.append('width',  SESSION.plot_width);
-        fd.append('depth',  SESSION.plot_depth);
-        const resp = await fetch('/generate', { method:'POST', body:fd });
-        if (!resp.ok) throw new Error(`Server ${resp.status}`);
-        const raw = await resp.json();
-        if (!raw.success && raw.error) throw new Error(raw.error);
-        if (!raw.options?.length) throw new Error('No options returned');
-        updateSessionBanner(raw.session || null);
-        processAndDisplay(raw);
-    } catch(e) {
-        showError(e.message);
-    } finally {
-        hide('loading');
-        btn.disabled = false;
-    }
-}
-
-async function clearAndReset() {
-    try { await fetch('/clear-session', { method:'POST' }); } catch(e) {}
-    DATA = null; SESSION = null; SELECTED = 1; SELECTED_FLOOR = 0; hitBoxes = [];
-    updateSessionBanner(null);
-    hide('results'); hide('errorBox');
-    document.getElementById('prompt').value = 'Build me a 2 bedroom house with kitchen, living room, and bathroom';
-    document.getElementById('width').value  = '40';
-    document.getElementById('depth').value  = '40';
-    updatePlotAreaPreview();
-    setText('statOptions','0'); setText('statArea','—');
-    setText('statRooms','0');   setText('statDxf','0');
-    document.getElementById('optionTabs').innerHTML  = '';
-    document.getElementById('floorTabs').innerHTML   = '';
-    document.getElementById('floorTabs').classList.add('hidden');
-    document.getElementById('infoBar').innerHTML     = '';
-    document.getElementById('legendBar').innerHTML   = '';
-}
-
-window.addEventListener('DOMContentLoaded', loadSessionInfo);
 
 let hitBoxes = [];
 
@@ -600,26 +484,35 @@ function setViewMode(mode) {
 // DATA NORMALIZATION
 // ═══════════════════════════════════════════════════════════════
 function normalizeData(raw) {
-    const plot = raw.plot || { width: raw.plot_width || 40, depth: raw.plot_depth || 40 };
-
     const options = (raw.options || []).map(opt => {
         const id = opt.option_id ?? opt.id ?? 1;
-
+        
         let floors = [];
+        
         if (Array.isArray(opt.floors)) {
-            floors = opt.floors.map(f => ({
-                level: f.level ?? 0,
-                rooms: (f.rooms || []).map(r => normalizeRoom(r, f.level ?? 0))
+            floors = opt.floors.map(f => {
+                const rooms = (f.rooms || []).map(r => normalizeRoom(r, f.level ?? 0));
+                return { level: f.level ?? 0, rooms };
+            });
+        } 
+        else if (opt.floors && typeof opt.floors === 'object') {
+            floors = Object.entries(opt.floors).map(([level, rooms]) => ({
+                level: parseInt(level) || 0,
+                rooms: (rooms || []).map(r => normalizeRoom(r, parseInt(level) || 0))
             }));
-        } else if (opt.rooms && Array.isArray(opt.rooms)) {
-            floors = [{ level: 0, rooms: opt.rooms.map(r => normalizeRoom(r, 0)) }];
-        } else {
+        }
+        else if (opt.rooms && Array.isArray(opt.rooms)) {
+            floors = [{
+                level: 0,
+                rooms: opt.rooms.map(r => normalizeRoom(r, 0))
+            }];
+        }
+        else {
             floors = [{ level: 0, rooms: [] }];
         }
 
-        const allRooms  = floors.flatMap(f => f.rooms);
-        // Prefer server-computed total_area; fall back to sum of room areas
-        const totalArea = opt.total_area ?? allRooms.reduce((s, r) => s + (r.width||0)*(r.depth||0), 0);
+        const allRooms = floors.flatMap(f => f.rooms);
+        const totalArea = allRooms.reduce((s, r) => s + r.width * r.depth, 0);
 
         return {
             id,
@@ -627,48 +520,51 @@ function normalizeData(raw) {
             floors,
             allRooms,
             totalArea,
-            house_rect:  opt.house_rect  || null,
-            plot:        opt.plot        || plot,
-            setbacks:    opt.setbacks    || { front:3, rear:2, left:1.5, right:1.5 },
-            buildable:   opt.buildable_area || { width: plot.width-3, depth: plot.depth-5 },
-            violations:  opt.violations  || [],
+            plot: opt.plot || { width: raw.plot_width || 40, depth: raw.plot_depth || 40 },
+            setbacks: opt.setbacks || { front: 3, rear: 2, left: 1.5, right: 1.5 },
+            buildable: opt.buildable_area || { width: 37, depth: 35 },
+            violations: opt.violations || [],
+            csp_score: opt.csp?.score ?? opt.layout_score ?? opt.score ?? null,
+            csp_issues: opt.csp?.issues || [],
         };
     });
 
     return {
         options,
-        dxfFiles:  raw.dxf_files || [],
-        plotWidth: plot.width,
-        plotDepth: plot.depth,
+        dxfFiles: raw.dxf_files || [],
+        plotWidth: raw.plot_width || 40,
+        plotDepth: raw.plot_depth || 40,
     };
 }
-
 function normalizeRoom(r, floorLevel) {
-    const hasCoords = (r.x !== null && r.x !== undefined && r.y !== null && r.y !== undefined);
     return {
-        name:        r.name || 'Room',
-        width:       r.width  ?? 3,
-        depth:       r.depth  ?? 3,
-        area:        r.area   ?? (r.width ?? 3) * (r.depth ?? 3),
-        x:           r.x,
-        y:           r.y,
-        zone:        r.zone   || '',
-        has_window:  r.has_window ?? false,
-        door_width:  r.door_width ?? 0.9,
-        plumbing:    r.plumbing   ?? false,
-        door:        r.door       || null,
-        window:      r.window     || null,
-        is_corridor: r.is_corridor || (r.name||'').toLowerCase().includes('corridor'),
-        _has_coords: hasCoords,
-        _floor:      floorLevel,
+        name:          r.name || 'Room',
+        type:          r.type || '',
+        label:         r.label || r.name || 'Room',
+        width:         r.width ?? 3,
+        depth:         r.depth ?? 3,
+        x:             r.x,
+        y:             r.y,
+        area:          r.area ?? (r.width * r.depth),
+        zone:          r.zone || '',
+        has_window:    r.has_window ?? false,
+        door_width:    r.door_width ?? 0.9,
+        plumbing:      r.plumbing ?? false,
+        door:          r.door || null,
+        window:        r.window || null,
+        external_walls: r.external_walls || { top:false, bottom:false, left:false, right:false },
+        is_corridor:   r.is_corridor || false,
+        is_foyer:      r.is_foyer || false,
+        is_circulation: r.is_circulation || false,
+        adjacent_to:   r.adjacent_to || [],
+        _has_coords:   (r.x !== undefined && r.y !== undefined),
+        _floor:        floorLevel,
     };
 }
-
 
 function getRoomsForFloor(option, floorLevel) {
     const floor = option.floors.find(f => f.level === floorLevel);
     if (!floor) return [];
-
     const rooms = floor.rooms;
     const noCoords  = rooms.filter(r => !r._has_coords);
 
@@ -736,6 +632,7 @@ async function generateLayouts() {
         fd.append('prompt', prompt);
         fd.append('width', w);
         fd.append('depth', d);
+        if (SESSION_ID) fd.append('session_id', SESSION_ID);
 
         const resp = await fetch('/generate', { method: 'POST', body: fd });
         if (!resp.ok) throw new Error(`Server ${resp.status}`);
@@ -744,7 +641,6 @@ async function generateLayouts() {
         if (!raw.success && raw.error) throw new Error(raw.error);
         if (!raw.options?.length) throw new Error('No options generated');
 
-        updateSessionBanner(raw.session || null);
         processAndDisplay(raw);
     } catch (e) {
         showError(e.message);
@@ -759,39 +655,6 @@ function processAndDisplay(raw) {
     SELECTED = DATA.options[0]?.id || 1;
     SELECTED_FLOOR = 0;
     displayAll();
-}
-
-// ═══════════════════════════════════════════════════════════════
-// MODIFY — reprompt keeping server session
-// ═══════════════════════════════════════════════════════════════
-async function modifyLayout() {
-    const modPrompt = document.getElementById('modifyPrompt')?.value.trim();
-    if (!modPrompt) { showError('Describe what to change'); return; }
-    const w = parseFloat(document.getElementById('width').value)  || 40;
-    const d = parseFloat(document.getElementById('depth').value)  || 40;
-    const btn = document.getElementById('modifyBtn');
-    if (btn) btn.disabled = true;
-    hide('errorBox'); show('loading');
-    try {
-        const fd = new FormData();
-        fd.append('prompt', modPrompt);
-        fd.append('width',  w);
-        fd.append('depth',  d);
-        const resp = await fetch('/generate', { method:'POST', body:fd });
-        if (!resp.ok) throw new Error(`Server ${resp.status}`);
-        const raw = await resp.json();
-        if (!raw.success && raw.error) throw new Error(raw.error);
-        if (!raw.options?.length) throw new Error('No options returned');
-        if (document.getElementById('modifyPrompt'))
-            document.getElementById('modifyPrompt').value = '';
-        updateSessionBanner(raw.session || null);
-        processAndDisplay(raw);
-    } catch(e) {
-        showError(e.message);
-    } finally {
-        hide('loading');
-        if (btn) btn.disabled = false;
-    }
 }
 
 function displayAll() {
@@ -1103,194 +966,500 @@ function render2DView() {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// 3D RENDERER (Isometric)
+// 3D RENDERER — Three.js WebGL (replaces canvas isometric)
 // ═══════════════════════════════════════════════════════════════
+
+let _threeRenderer = null;
+let _threeScene    = null;
+let _threeCamera   = null;
+let _threeControls = null;
+let _threeRAF      = null;
+
+// Simple orbit controls (Three.js r128 doesn't bundle OrbitControls on CDN)
+function makeOrbitControls(camera, domElement) {
+    let isDown = false, lastX = 0, lastY = 0;
+    let theta = Math.PI / 5, phi = Math.PI / 3.5, radius = 35;
+    let targetX = 0, targetZ = 0;
+    const target = { x: 0, y: 0, z: 0 };
+
+    function update() {
+        phi = Math.max(0.12, Math.min(Math.PI / 2.1, phi));
+        camera.position.x = target.x + radius * Math.sin(phi) * Math.sin(theta);
+        camera.position.y = target.y + radius * Math.cos(phi);
+        camera.position.z = target.z + radius * Math.sin(phi) * Math.cos(theta);
+        camera.lookAt(target.x, target.y, target.z);
+    }
+
+    domElement.addEventListener('mousedown', e => { isDown = true; lastX = e.clientX; lastY = e.clientY; });
+    window.addEventListener('mouseup', () => { isDown = false; });
+    window.addEventListener('mousemove', e => {
+        if (!isDown) return;
+        const dx = e.clientX - lastX, dy = e.clientY - lastY;
+        lastX = e.clientX; lastY = e.clientY;
+        if (e.shiftKey) {
+            // Pan
+            const right = new THREE.Vector3();
+            right.crossVectors(camera.getWorldDirection(new THREE.Vector3()), camera.up).normalize();
+            const up = camera.up.clone();
+            target.x -= right.x * dx * 0.04 - up.x * dy * 0.04;
+            target.z -= right.z * dx * 0.04 - up.z * dy * 0.04;
+        } else {
+            theta -= dx * 0.007;
+            phi   -= dy * 0.007;
+        }
+        update();
+    });
+    domElement.addEventListener('wheel', e => {
+        e.preventDefault();
+        radius = Math.max(5, Math.min(80, radius + e.deltaY * 0.04));
+        update();
+    }, { passive: false });
+
+    // Touch
+    let touches = [];
+    domElement.addEventListener('touchstart', e => { touches = [...e.touches]; });
+    domElement.addEventListener('touchmove', e => {
+        e.preventDefault();
+        if (e.touches.length === 1 && touches.length === 1) {
+            const dx = e.touches[0].clientX - touches[0].clientX;
+            const dy = e.touches[0].clientY - touches[0].clientY;
+            theta -= dx * 0.007;
+            phi   -= dy * 0.007;
+        } else if (e.touches.length === 2 && touches.length === 2) {
+            const prev = Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
+            const cur  = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+            radius = Math.max(5, Math.min(80, radius - (cur - prev) * 0.05));
+        }
+        touches = [...e.touches];
+        update();
+    }, { passive: false });
+
+    return { update, setTarget(x,y,z) { target.x=x; target.y=y; target.z=z; update(); }, setRadius(r) { radius=r; update(); } };
+}
+
+// Color palette — 3D fill colors per room type
+const ROOM3D_COLORS = {
+    living:   0x1a3a6d, dining:   0x5c3010, kitchen:  0x0d3d28,
+    master:   0x4a1525, bedroom:  0x3a1530, attach:   0x2d1840,
+    bathroom: 0x2d1840, toilet:   0x261238, corridor: 0x1a1e28,
+    foyer:    0x2e2808, entrance: 0x2e2808, study:    0x0e2f3a,
+    store:    0x1e2025, balcony:  0x2e2a10, pooja:    0x3c2010,
+    wash:     0x1c2530, utility:  0x1f2518, stair:    0x22202a,
+};
+const DEFAULT3D = 0x1a1c24;
+
+function getRoomColor3D(name) {
+    const n = (name||'').toLowerCase();
+    for (const [k,v] of Object.entries(ROOM3D_COLORS)) if (n.includes(k)) return v;
+    return DEFAULT3D;
+}
+
+function hexToRgb(hex) {
+    return { r: ((hex>>16)&255)/255, g: ((hex>>8)&255)/255, b: (hex&255)/255 };
+}
+
+function disposeThree() {
+    if (_threeRAF) cancelAnimationFrame(_threeRAF);
+    _threeRAF = null;
+    if (_threeRenderer) {
+        _threeRenderer.dispose();
+        const c = _threeRenderer.domElement;
+        if (c.parentNode) c.parentNode.removeChild(c);
+        _threeRenderer = null;
+    }
+    _threeScene = _threeCamera = _threeControls = null;
+}
+
 function render3DView() {
     const option = DATA.options.find(o => o.id === SELECTED);
     if (!option) return;
 
     const rooms = getRoomsForFloor(option, SELECTED_FLOOR);
-    
-    const canvas = document.getElementById('floorCanvas');
     const wrap = document.getElementById('canvasWrap');
-    const ctx = canvas.getContext('2d');
-    const dpr = window.devicePixelRatio || 1;
 
-    const W = wrap.clientWidth;
-    const H = Math.max(wrap.clientHeight, 500);
-    canvas.width = W * dpr;
-    canvas.height = H * dpr;
-    canvas.style.width = W + 'px';
-    canvas.style.height = H + 'px';
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // Hide old canvas, create/reuse WebGL renderer
+    const oldCanvas = document.getElementById('floorCanvas');
+    oldCanvas.style.display = 'none';
 
-    ctx.fillStyle = '#08090c';
-    ctx.fillRect(0, 0, W, H);
+    disposeThree();
 
-    const autoPlaced = rooms.filter(r => r._auto_placed);
-    const warnBar = document.getElementById('warningBar');
-    if (autoPlaced.length > 0) {
-        warnBar.classList.remove('hidden');
-        warnBar.innerHTML = `<svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg> ${autoPlaced.length} room(s) auto-placed. 3D view is approximate.`;
-    } else {
-        warnBar.classList.add('hidden');
-    }
+    const W = wrap.clientWidth  || 800;
+    const H = Math.max(wrap.clientHeight || 500, 500);
 
-    if (!rooms.length) {
-        ctx.fillStyle = '#556';
-        ctx.font = '14px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('No rooms on this floor', W / 2, H / 2);
-        updateInfoBar(option, rooms);
-        buildLegend(rooms);
-        return;
-    }
+    // Renderer
+    _threeRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    _threeRenderer.setPixelRatio(window.devicePixelRatio || 1);
+    _threeRenderer.setSize(W, H);
+    _threeRenderer.shadowMap.enabled = true;
+    _threeRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    _threeRenderer.setClearColor(0x08090c, 1);
+    _threeRenderer.domElement.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;';
+    wrap.appendChild(_threeRenderer.domElement);
 
-    // Calculate bounds
-    let wMinX = Infinity, wMinY = Infinity, wMaxX = -Infinity, wMaxY = -Infinity;
+    // Scene
+    _threeScene = new THREE.Scene();
+    _threeScene.fog = new THREE.Fog(0x08090c, 60, 120);
+
+    // Camera
+    _threeCamera = new THREE.PerspectiveCamera(45, W / H, 0.1, 300);
+
+    // Lights
+    const ambient = new THREE.AmbientLight(0xffffff, 0.4);
+    _threeScene.add(ambient);
+
+    const sun = new THREE.DirectionalLight(0xfff8ee, 1.2);
+    sun.position.set(20, 30, 15);
+    sun.castShadow = true;
+    sun.shadow.mapSize.width = 2048;
+    sun.shadow.mapSize.height = 2048;
+    sun.shadow.camera.near = 0.5;
+    sun.shadow.camera.far = 150;
+    sun.shadow.camera.left = -40;
+    sun.shadow.camera.right = 40;
+    sun.shadow.camera.top = 40;
+    sun.shadow.camera.bottom = -40;
+    _threeScene.add(sun);
+
+    const fill = new THREE.DirectionalLight(0x8899cc, 0.35);
+    fill.position.set(-15, 10, -10);
+    _threeScene.add(fill);
+
+    // World center from room bounds
+    let minX=Infinity, minY=Infinity, maxX=-Infinity, maxY=-Infinity;
     rooms.forEach(r => {
-        wMinX = Math.min(wMinX, r.x);
-        wMinY = Math.min(wMinY, r.y);
-        wMaxX = Math.max(wMaxX, r.x + r.width);
-        wMaxY = Math.max(wMaxY, r.y + r.depth);
+        minX = Math.min(minX, r.x||0);
+        minY = Math.min(minY, r.y||0);
+        maxX = Math.max(maxX, (r.x||0)+r.width);
+        maxY = Math.max(maxY, (r.y||0)+r.depth);
     });
+    const cx = (minX+maxX)/2, cy = (minY+maxY)/2;
+    const worldW = maxX-minX || 10, worldD = maxY-minY || 10;
 
-    const worldW = wMaxX - wMinX || 10;
-    const worldH = wMaxY - wMinY || 10;
-    const worldCenterX = (wMinX + wMaxX) / 2;
-    const worldCenterY = (wMinY + wMaxY) / 2;
+    const WALL_H   = 2.8;
+    const WALL_T   = 0.15;
+    const FLOOR_T  = 0.12;
+    const SLAB_T   = 0.15;
 
-    const isoAngle = Math.PI / 6; // 30 degrees
-    const wallHeight = 2.8; // meters
+    // Ground plane
+    const gGeo = new THREE.PlaneGeometry(200, 200);
+    const gMat = new THREE.MeshLambertMaterial({ color: 0x0c0e12 });
+    const ground = new THREE.Mesh(gGeo, gMat);
+    ground.rotation.x = -Math.PI/2;
+    ground.position.y = -FLOOR_T;
+    ground.receiveShadow = true;
+    _threeScene.add(ground);
 
-    // Iso projection helper
-    function toIso(x, y, z = 0) {
-        const ix = (x - worldCenterX) * Math.cos(isoAngle) - (y - worldCenterY) * Math.cos(isoAngle);
-        const iy = (x - worldCenterX) * Math.sin(isoAngle) + (y - worldCenterY) * Math.sin(isoAngle) - z;
-        return { x: ix, y: iy };
+    // Grid lines on ground
+    const grid = new THREE.GridHelper(200, 100, 0x1a1e28, 0x131618);
+    grid.position.y = -FLOOR_T + 0.001;
+    _threeScene.add(grid);
+
+    // Helper: box mesh
+    function box(w, h, d, color, emissive=0) {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        const mat = new THREE.MeshLambertMaterial({ color, emissiveIntensity: emissive > 0 ? 0.15 : 0 });
+        if (emissive) mat.emissive = new THREE.Color(emissive);
+        const m = new THREE.Mesh(geo, mat);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        return m;
     }
 
-    // Fit to screen
-    const margin = 120;
-    const corners = [
-        toIso(wMinX, wMinY),
-        toIso(wMaxX, wMinY),
-        toIso(wMinX, wMaxY),
-        toIso(wMaxX, wMaxY)
-    ];
-    
-    const isoMinX = Math.min(...corners.map(c => c.x));
-    const isoMaxX = Math.max(...corners.map(c => c.x));
-    const isoMinY = Math.min(...corners.map(c => c.y)) - wallHeight;
-    const isoMaxY = Math.max(...corners.map(c => c.y));
+    // Build each room as walls + floor slab
+    rooms.forEach(r => {
+        if (!r._has_coords) return;
 
-    const isoW = isoMaxX - isoMinX || 10;
-    const isoH = isoMaxY - isoMinY || 10;
+        const rx = (r.x||0) - cx;
+        const rz = (r.y||0) - cy;   // y in floor plan = z in 3D
+        const rw = r.width;
+        const rd = r.depth;
 
-    const fitScaleX = (W - margin * 2) / isoW;
-    const fitScaleY = (H - margin * 2) / isoH;
-    const S = Math.min(fitScaleX, fitScaleY) * zoom * 0.8;
+        const baseColor = getRoomColor3D(r.name);
+        const extWalls  = r.external_walls || {};
+        const isCirc    = r.is_corridor || r.is_circulation;
 
-    const originX = W / 2 + panX;
-    const originY = H / 2 + panY - (isoH * S * 0.1);
+        // Floor slab
+        const slab = box(rw, SLAB_T, rd, baseColor);
+        slab.position.set(rx + rw/2, -FLOOR_T/2, rz + rd/2);
+        _threeScene.add(slab);
 
-    function sx(ix) { return originX + ix * S; }
-    function sy(iy) { return originY + iy * S; }
+        // Thin emissive edge glow on floor (room type accent)
+        const edgeGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(rw+0.02, 0.02, rd+0.02));
+        const edgeMat = new THREE.LineBasicMaterial({ color: getEdgeColor(r.name), transparent: true, opacity: 0.6 });
+        const edges = new THREE.LineSegments(edgeGeo, edgeMat);
+        edges.position.set(rx+rw/2, 0.01, rz+rd/2);
+        _threeScene.add(edges);
 
-    hitBoxes = []; 
+        if (!isCirc) {
+            // 4 walls with door/window cutouts
+            buildRoomWalls(r, rx, rz, rw, rd, WALL_H, WALL_T, baseColor, extWalls);
 
-    // Sort rooms (painter's algorithm)
-    const sortedRooms = [...rooms].sort((a, b) => {
-        const aDepth = (a.x + a.width/2) + (a.y + a.depth/2);
-        const bDepth = (b.x + b.width/2) + (b.y + b.depth/2);
-        return aDepth - bDepth;
+            // Ceiling (slightly transparent to show inside)
+            const ceilMat = new THREE.MeshLambertMaterial({ color: 0x1a1e28, transparent: true, opacity: 0.3 });
+            const ceil = new THREE.Mesh(new THREE.PlaneGeometry(rw - WALL_T*2, rd - WALL_T*2), ceilMat);
+            ceil.rotation.x = Math.PI/2;
+            ceil.position.set(rx+rw/2, WALL_H, rz+rd/2);
+            _threeScene.add(ceil);
+
+            // Room label (floating text via sprite)
+            addLabel(r.label || r.name, rx+rw/2, WALL_H+0.4, rz+rd/2, r.name);
+        }
     });
 
-    sortedRooms.forEach(room => {
-        const col = getColor(room.name);
-        
-        const topColor = col.fill;
-        const leftColor = shadeColor(col.fill, -25);
-        const rightColor = shadeColor(col.fill, -40);
+    // Roof (flat parapet around perimeter)
+    addRoof(rooms, cx, cy, WALL_H, WALL_T, minX, minY, maxX, maxY);
 
-        // Floor corners (z=0)
-        const fbl = toIso(room.x, room.y, 0);
-        const fbr = toIso(room.x + room.width, room.y, 0);
-        const ftl = toIso(room.x, room.y + room.depth, 0);
-        const ftr = toIso(room.x + room.width, room.y + room.depth, 0);
-
-        // Ceiling corners (z=wallHeight)
-        const cbl = toIso(room.x, room.y, wallHeight);
-        const cbr = toIso(room.x + room.width, room.y, wallHeight);
-        const ctl = toIso(room.x, room.y + room.depth, wallHeight);
-        const ctr = toIso(room.x + room.width, room.y + room.depth, wallHeight);
-
-        // Draw Left Face
-        ctx.beginPath();
-        ctx.moveTo(sx(fbl.x), sy(fbl.y));
-        ctx.lineTo(sx(ftl.x), sy(ftl.y));
-        ctx.lineTo(sx(ctl.x), sy(ctl.y));
-        ctx.lineTo(sx(cbl.x), sy(cbl.y));
-        ctx.closePath();
-        ctx.fillStyle = leftColor;
-        ctx.fill();
-        ctx.strokeStyle = col.stroke;
-        ctx.lineWidth = 1;
-        ctx.stroke();
-
-        // Draw Right Face
-        ctx.beginPath();
-        ctx.moveTo(sx(ftl.x), sy(ftl.y));
-        ctx.lineTo(sx(ftr.x), sy(ftr.y));
-        ctx.lineTo(sx(ctr.x), sy(ctr.y));
-        ctx.lineTo(sx(ctl.x), sy(ctl.y));
-        ctx.closePath();
-        ctx.fillStyle = rightColor;
-        ctx.fill();
-        ctx.stroke();
-
-        // Draw Top Face
-        ctx.beginPath();
-        ctx.moveTo(sx(cbl.x), sy(cbl.y));
-        ctx.lineTo(sx(cbr.x), sy(cbr.y));
-        ctx.lineTo(sx(ctr.x), sy(ctr.y));
-        ctx.lineTo(sx(ctl.x), sy(ctl.y));
-        ctx.closePath();
-        ctx.fillStyle = topColor;
-        ctx.fill();
-        ctx.strokeStyle = col.stroke;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        // Label
-        const centerTop = toIso(room.x + room.width/2, room.y + room.depth/2, wallHeight + 0.2);
-        const labelX = sx(centerTop.x);
-        const labelY = sy(centerTop.y);
-        
-        hitBoxes.push({
-            x: labelX - 40, y: labelY - 20, w: 80, h: 40,
-            name: room.name, width: room.width, depth: room.depth,
-            area: room.width * room.depth,
-            zone: room.zone, color: col.label, floor: room._floor,
-            autoPlaced: room._auto_placed || false
-        });
-
-        ctx.fillStyle = col.label;
-        ctx.font = `bold 11px "Space Grotesk", sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        let label = room.name.length > 12 ? room.name.substring(0, 10) + '..' : room.name;
-        ctx.fillText(label.toUpperCase(), labelX, labelY);
-    });
-
-    // 3D Label
-    ctx.fillStyle = 'rgba(180,190,210,0.3)';
-    ctx.font = '10px "Space Grotesk", sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText('3D Isometric View', 15, H - 15);
+    // Orbit controls
+    _threeControls = makeOrbitControls(_threeCamera, _threeRenderer.domElement);
+    const diag = Math.max(worldW, worldD);
+    _threeControls.setRadius(diag * 1.5);
+    _threeControls.setTarget(0, WALL_H/2, 0);
 
     updateInfoBar(option, rooms);
     buildLegend(rooms);
+
+    // Hide warning bar
+    document.getElementById('warningBar').classList.add('hidden');
+
+    // Animate
+    function animate() {
+        _threeRAF = requestAnimationFrame(animate);
+        _threeRenderer.render(_threeScene, _threeCamera);
+    }
+    animate();
+
+    // Resize handler
+    _threeRenderer._resizeOb = new ResizeObserver(() => {
+        const nw = wrap.clientWidth, nh = wrap.clientHeight || 500;
+        _threeRenderer.setSize(nw, nh);
+        _threeCamera.aspect = nw/nh;
+        _threeCamera.updateProjectionMatrix();
+    });
+    _threeRenderer._resizeOb.observe(wrap);
+}
+
+function getEdgeColor(name) {
+    const n = (name||'').toLowerCase();
+    if (n.includes('living'))   return 0x4a8ef5;
+    if (n.includes('kitchen'))  return 0x30b070;
+    if (n.includes('master'))   return 0xe05060;
+    if (n.includes('bedroom'))  return 0xc04868;
+    if (n.includes('bathroom')) return 0x9060d0;
+    if (n.includes('dining'))   return 0xe08030;
+    if (n.includes('corridor')) return 0x506080;
+    if (n.includes('foyer') || n.includes('entrance')) return 0xc0a030;
+    return 0x404858;
+}
+
+function buildRoomWalls(r, rx, rz, rw, rd, wallH, wallT, baseColor, extWalls) {
+    const wallColor  = extWalls.top || extWalls.bottom || extWalls.left || extWalls.right
+                      ? lerpColor(baseColor, 0x404858, 0.4)  // ext walls slightly lighter
+                      : lerpColor(baseColor, 0x303540, 0.3);
+    const extColor   = lerpColor(baseColor, 0x606878, 0.5);
+
+    const door = r.door;
+    const win  = r.window;
+
+    // Bottom wall (z = rz)
+    buildWall('bottom', rx, rz, rw, rd, wallH, wallT,
+              extWalls.bottom ? extColor : wallColor,
+              door?.wall === 'bottom' ? door : null,
+              win?.wall  === 'bottom' ? win  : null);
+
+    // Top wall (z = rz+rd)
+    buildWall('top', rx, rz, rw, rd, wallH, wallT,
+              extWalls.top ? extColor : wallColor,
+              door?.wall === 'top' ? door : null,
+              win?.wall  === 'top' ? win  : null);
+
+    // Left wall (x = rx)
+    buildWall('left', rx, rz, rw, rd, wallH, wallT,
+              extWalls.left ? extColor : wallColor,
+              door?.wall === 'left' ? door : null,
+              win?.wall  === 'left' ? win  : null);
+
+    // Right wall (x = rx+rw)
+    buildWall('right', rx, rz, rw, rd, wallH, wallT,
+              extWalls.right ? extColor : wallColor,
+              door?.wall === 'right' ? door : null,
+              win?.wall  === 'right' ? win  : null);
+}
+
+function buildWall(side, rx, rz, rw, rd, wallH, wallT, color, door, win) {
+    // Door dimensions
+    const DOOR_H = 2.1, DOOR_W = door ? door.width || 0.9 : 0;
+    const WIN_H  = 1.2, WIN_W  = win  ? 1.0 : 0;
+    const WIN_SL = 0.9; // sill height
+
+    let wallLen, wallMid3D;
+
+    // Determine wall geometry in 3D space
+    switch (side) {
+        case 'bottom': wallLen = rw; wallMid3D = { x: rx+rw/2, z: rz       }; break;
+        case 'top':    wallLen = rw; wallMid3D = { x: rx+rw/2, z: rz+rd    }; break;
+        case 'left':   wallLen = rd; wallMid3D = { x: rx,      z: rz+rd/2  }; break;
+        case 'right':  wallLen = rd; wallMid3D = { x: rx+rw,   z: rz+rd/2  }; break;
+    }
+
+    const isNS = (side === 'left' || side === 'right');
+
+    function addBox(w, h, d, cx, cy, cz) {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        const mat = new THREE.MeshLambertMaterial({ color });
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(cx, cy, cz);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        _threeScene.add(m);
+    }
+
+    // No opening: solid wall
+    if (!door && !win) {
+        if (isNS) addBox(wallT, wallH, wallLen, wallMid3D.x, wallH/2, wallMid3D.z);
+        else      addBox(wallLen, wallH, wallT, wallMid3D.x, wallH/2, wallMid3D.z);
+        return;
+    }
+
+    // Wall with opening — split into segments
+    // For simplicity: left segment + right segment + top panel (over door/window)
+    const hasDoor = !!door;
+    const openW = hasDoor ? DOOR_W : WIN_W;
+    const openH = hasDoor ? DOOR_H : WIN_H;
+    const openSill = hasDoor ? 0 : WIN_SL;
+
+    const segL = (wallLen - openW) / 2;   // each side segment length
+
+    function wallSeg(len, offAlongWall, bottomY, height) {
+        if (len <= 0.01) return;
+        const cx = wallMid3D.x + (isNS ? 0 : offAlongWall);
+        const cz = wallMid3D.z + (isNS ? offAlongWall : 0);
+        if (isNS) addBox(wallT, height, len, cx, bottomY + height/2, cz);
+        else      addBox(len, height, wallT, cx, bottomY + height/2, cz);
+    }
+
+    // Left segment
+    wallSeg(segL, -(openW/2 + segL/2), 0, wallH);
+    // Right segment
+    wallSeg(segL,  (openW/2 + segL/2), 0, wallH);
+    // Top panel above opening
+    wallSeg(openW, 0, openSill + openH, wallH - openSill - openH);
+    // Sill panel below window
+    if (!hasDoor && openSill > 0) {
+        wallSeg(openW, 0, 0, openSill);
+    }
+
+    // Window glazing (subtle blue plane)
+    if (!hasDoor && win) {
+        const glassMat = new THREE.MeshLambertMaterial({
+            color: 0x88ccff, transparent: true, opacity: 0.25
+        });
+        const glassGeo = new THREE.PlaneGeometry(WIN_W - 0.05, WIN_H - 0.05);
+        const glass = new THREE.Mesh(glassGeo, glassMat);
+        if (isNS) glass.rotation.y = Math.PI/2;
+        glass.position.set(wallMid3D.x, WIN_SL + WIN_H/2, wallMid3D.z);
+        _threeScene.add(glass);
+    }
+}
+
+function addRoof(rooms, cx, cy, wallH, wallT, minX, minY, maxX, maxY) {
+    if (!rooms.length) return;
+    const W = maxX - minX, D = maxY - minY;
+    const rx = (minX+maxX)/2 - cx, rz = (minY+maxY)/2 - cy;
+
+    // Flat roof slab
+    const roofMat = new THREE.MeshLambertMaterial({ color: 0x1e2228 });
+    const roofGeo = new THREE.BoxGeometry(W + wallT*2, wallT, D + wallT*2);
+    const roof = new THREE.Mesh(roofGeo, roofMat);
+    roof.position.set(rx, wallH + wallT/2, rz);
+    roof.castShadow = true;
+    roof.receiveShadow = true;
+    _threeScene.add(roof);
+
+    // Parapet walls (perimeter raised edges)
+    const parapetH = 0.4, parapetMat = new THREE.MeshLambertMaterial({ color: 0x2a2e38 });
+    const borders = [
+        { w: W + wallT*2, d: wallT, ox: rx,           oz: rz - D/2 - wallT/2 },
+        { w: W + wallT*2, d: wallT, ox: rx,           oz: rz + D/2 + wallT/2 },
+        { w: wallT,       d: D,     ox: rx - W/2 - wallT/2, oz: rz            },
+        { w: wallT,       d: D,     ox: rx + W/2 + wallT/2, oz: rz            },
+    ];
+    borders.forEach(b => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(b.w, parapetH, b.d), parapetMat);
+        m.position.set(b.ox, wallH + wallT + parapetH/2, b.oz);
+        m.castShadow = true;
+        _threeScene.add(m);
+    });
+}
+
+// Sprite labels (canvas texture)
+function addLabel(text, x, y, z, roomName) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256; canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+
+    // Background pill
+    ctx.clearRect(0, 0, 256, 64);
+    ctx.fillStyle = 'rgba(8,9,12,0.75)';
+    roundRect(ctx, 4, 8, 248, 48, 8);
+    ctx.fill();
+
+    // Get accent color for this room
+    const col = getColor(roomName);
+    ctx.strokeStyle = col.stroke;
+    ctx.lineWidth = 1.5;
+    roundRect(ctx, 4, 8, 248, 48, 8);
+    ctx.stroke();
+
+    // Text
+    ctx.fillStyle = col.label;
+    ctx.font = 'bold 22px "Space Grotesk", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text.toUpperCase(), 128, 33);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    const mat = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
+    const sprite = new THREE.Sprite(mat);
+    sprite.position.set(x, y, z);
+    sprite.scale.set(2.0, 0.5, 1);
+    _threeScene.add(sprite);
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x+r, y);
+    ctx.lineTo(x+w-r, y);
+    ctx.quadraticCurveTo(x+w, y, x+w, y+r);
+    ctx.lineTo(x+w, y+h-r);
+    ctx.quadraticCurveTo(x+w, y+h, x+w-r, y+h);
+    ctx.lineTo(x+r, y+h);
+    ctx.quadraticCurveTo(x, y+h, x, y+h-r);
+    ctx.lineTo(x, y+r);
+    ctx.quadraticCurveTo(x, y, x+r, y);
+    ctx.closePath();
+}
+
+function lerpColor(c1, c2, t) {
+    const r1=(c1>>16)&255, g1=(c1>>8)&255, b1=c1&255;
+    const r2=(c2>>16)&255, g2=(c2>>8)&255, b2=c2&255;
+    const r=Math.round(r1+(r2-r1)*t);
+    const g=Math.round(g1+(g2-g1)*t);
+    const b=Math.round(b1+(b2-b1)*t);
+    return (r<<16)|(g<<8)|b;
+}
+
+// When switching back to 2D, clean up Three.js and restore canvas
+const _origSetViewMode = setViewMode;
+function setViewMode(mode) {
+    if (mode === '2D') {
+        disposeThree();
+        document.getElementById('floorCanvas').style.display = '';
+    }
+    VIEW_MODE = mode;
+    document.getElementById('btn2D').classList.toggle('active', mode === '2D');
+    document.getElementById('btn3D').classList.toggle('active', mode === '3D');
+    resetView();
+    renderFloorPlan();
 }
 
 function shadeColor(color, percent) {
@@ -1470,14 +1639,18 @@ function buildCards() {
         card.innerHTML = `
             <div class="px-4 py-3 bg-[var(--surface3)] border-b border-[var(--border)] flex justify-between items-center">
                 <h3 class="font-display font-semibold">Option ${opt.id}</h3>
-                <span class="bg-[var(--accent2)] text-white px-2 py-1 rounded-lg text-xs font-bold">${opt.allRooms.length}r · ${opt.floors.length}F</span>
+                <div class="flex items-center gap-2">
+                    ${opt.csp_score !== null ? `<span class="px-2 py-1 rounded-lg text-xs font-bold ${opt.csp_score >= 85 ? 'bg-[rgba(45,212,160,0.15)] text-[var(--success)] border border-[rgba(45,212,160,0.3)]' : opt.csp_score >= 65 ? 'bg-[rgba(245,197,66,0.15)] text-[var(--warning)] border border-[rgba(245,197,66,0.3)]' : 'bg-[rgba(242,92,92,0.15)] text-[var(--error)] border border-[rgba(242,92,92,0.3)]'}">${opt.csp_score}/100</span>` : ''}
+                    <span class="bg-[var(--accent2)] text-white px-2 py-1 rounded-lg text-xs font-bold">${opt.allRooms.length}r · ${opt.floors.length}F</span>
+                </div>
             </div>
             <div class="p-4">
                 <div class="max-h-52 overflow-y-auto">${html}</div>
                 <div class="mt-4 pt-4 border-t border-[var(--border)] flex justify-between items-center">
                     <span class="text-xs text-[var(--muted)]">Total Area</span>
-                    <span class="font-display font-bold text-[var(--accent)]">${opt.totalArea.toFixed(1)} m2</span>
+                    <span class="font-display font-bold text-[var(--accent)]">${opt.totalArea.toFixed(1)} m²</span>
                 </div>
+                ${opt.csp_issues.length ? `<div class="mt-2 flex flex-wrap gap-1">${opt.csp_issues.slice(0,3).map(i => `<span class="text-[var(--warning)] text-xs px-2 py-0.5 rounded bg-[rgba(245,197,66,0.08)] border border-[rgba(245,197,66,0.2)]">${i}</span>`).join('')}${opt.csp_issues.length > 3 ? `<span class="text-[var(--muted)] text-xs px-2 py-0.5">+${opt.csp_issues.length-3} more</span>` : ''}</div>` : ''}
                 ${opt.violations.length ? `<div class="text-[var(--error)] text-xs mt-2 flex items-center gap-1"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg> ${opt.violations.length} violation(s)</div>` : ''}
             </div>
         `;
@@ -1514,7 +1687,30 @@ function setText(id, v) { document.getElementById(id).textContent = v; }
 function showError(msg) { show('errorBox'); setText('errorMsg', msg); }
 
 async function startNewSession() {
-    await clearAndReset();
+    try { await fetch('/clear-session', { method: 'POST' }); } catch (e) {}
+    DATA = null; SESSION_ID = null; SELECTED = 1; SELECTED_FLOOR = 0; hitBoxes = [];
+    hide('results'); hide('errorBox'); hide('warningBar');
+    document.getElementById('prompt').value = 'Build me a 2 bedroom house with kitchen, living room, and bathroom';
+    document.getElementById('width').value = '40';
+    document.getElementById('depth').value = '40';
+    updatePlotAreaPreview();
+    setText('statOptions', '0'); setText('statArea', '—');
+    setText('statRooms', '0'); setText('statDxf', '0');
+    document.getElementById('optionTabs').innerHTML = '';
+    document.getElementById('floorTabs').innerHTML = '';
+    document.getElementById('floorTabs').classList.add('hidden');
+    document.getElementById('infoBar').innerHTML = '';
+    document.getElementById('legendBar').innerHTML = '';
+    setText('selectedLabel', 'No option selected');
+
+    const canvas = document.getElementById('floorCanvas');
+    const ctx = canvas.getContext('2d');
+    const w = wrap.clientWidth;
+    canvas.width = w; canvas.height = 500;
+    canvas.style.width = w + 'px'; canvas.style.height = '500px';
+    ctx.fillStyle = '#08090c'; ctx.fillRect(0, 0, w, 500);
+    show('emptyState');
+    document.getElementById('tooltip').classList.remove('show');
 }
 
 // ═══════════════════════════════════════════════════════════════
